@@ -680,6 +680,73 @@
       align-items: center;
       justify-content: center;
     }
+
+    /* 2-Tab Switcher & Grid Target MTD Report WA 2 */
+    .wa-report-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 4px;
+      margin-bottom: 10px;
+    }
+    .wa-report-tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      text-align: center;
+    }
+    .wa-report-tab-btn.active {
+      background: #FFFFFF;
+      color: var(--primary);
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+    }
+    .wa-month-badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #C8DFFA;
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .wa-vas-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .wa-vas-field {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .wa-vas-field-lbl {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+    .wa-vas-field .wa-target-input-wrap {
+      padding: 0 8px;
+    }
+    .wa-vas-field .wa-target-prefix {
+      font-size: 11.5px;
+      margin-right: 4px;
+    }
+    .wa-vas-field .wa-target-input-wrap input {
+      padding: 7px 0 !important;
+      font-size: 12.5px !important;
+    }
   </style>
 </head>
 <body>
@@ -1288,15 +1355,20 @@
     </div>
   </div>
 
-    <!-- MODAL LAPORAN CLOSING WHATSAPP -->
+    <!-- MODAL LAPORAN CLOSING WHATSAPP (2 TAB REPORT) -->
   <div class="link-modal-overlay" id="closingReportModal" onclick="if(event.target===this) closeClosingReportModal()">
     <div class="link-modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
         <div>
           <div style="font-size:16px; font-weight:700; color:var(--text-main);">Laporan Closing WA</div>
           <div style="font-size:11.5px; color:var(--text-muted);">M223 Digimap Jember Roxy Square</div>
         </div>
         <button type="button" style="background:#EAF2FD; color:var(--text-muted); border:none; width:32px; height:32px; border-radius:50%; font-weight:700; cursor:pointer;" onclick="closeClosingReportModal()">✕</button>
+      </div>
+
+      <div class="wa-report-tabs" role="tablist">
+        <button type="button" id="waTabBtn1" class="wa-report-tab-btn active" onclick="switchClosingReportTab(1)">1. Closing Toko</button>
+        <button type="button" id="waTabBtn2" class="wa-report-tab-btn" onclick="switchClosingReportTab(2)">2. Qoala &amp; Operator</button>
       </div>
 
       <div class="wa-report-toolbar">
@@ -1307,26 +1379,71 @@
         <button type="button" class="btn-refresh-report" onclick="loadClosingReport(true)">Muat Ulang</button>
       </div>
 
-      <div class="wa-config-card">
-        <label class="wa-config-label" for="closingDailyTargetInput">Target Harian (Isi Manual)</label>
-        <div class="wa-target-input-wrap">
-          <span class="wa-target-prefix">Rp</span>
-          <input type="text" id="closingDailyTargetInput" inputmode="numeric" placeholder="Contoh: 376.537.112" oninput="onClosingDailyTargetInput(this)">
-        </div>
-      </div>
-
-      <div class="wa-config-card">
-        <div class="wa-lob-head">
-          <span class="wa-config-label" style="margin-bottom:0;">LOB Focus (Nama &amp; Target Unit)</span>
-          <div class="wa-lob-head-actions">
-            <button type="button" class="btn-wa-lob-reset" onclick="resetClosingLobFocus()" title="Kembalikan daftar awal">Reset</button>
-            <button type="button" class="btn-wa-lob-add" onclick="addClosingLobFocusRow()">+ Tambah</button>
+      <!-- TAB 1: REPORT CLOSING TOKO HARIAN & MTD -->
+      <div id="waReportPane1">
+        <div class="wa-config-card">
+          <label class="wa-config-label" for="closingDailyTargetInput">Target Harian (Isi Manual)</label>
+          <div class="wa-target-input-wrap">
+            <span class="wa-target-prefix">Rp</span>
+            <input type="text" id="closingDailyTargetInput" inputmode="numeric" placeholder="Contoh: 376.537.112" oninput="onClosingDailyTargetInput(this)">
           </div>
         </div>
-        <div id="closingLobFocusList" class="wa-lob-list"></div>
+
+        <div class="wa-config-card">
+          <div class="wa-lob-head">
+            <span class="wa-config-label" style="margin-bottom:0;">LOB Focus (Nama &amp; Target Unit)</span>
+            <div class="wa-lob-head-actions">
+              <button type="button" class="btn-wa-lob-reset" onclick="resetClosingLobFocus()" title="Kembalikan daftar awal">Reset</button>
+              <button type="button" class="btn-wa-lob-add" onclick="addClosingLobFocusRow()">+ Tambah</button>
+            </div>
+          </div>
+          <div id="closingLobFocusList" class="wa-lob-list"></div>
+        </div>
+
+        <textarea id="closingReportText" class="wa-report-textarea" placeholder="Menyiapkan format laporan..."></textarea>
       </div>
 
-      <textarea id="closingReportText" class="wa-report-textarea" placeholder="Menyiapkan format laporan..."></textarea>
+      <!-- TAB 2: REPORT QOALA & OPERATOR MTD -->
+      <div id="waReportPane2" style="display:none;">
+        <div class="wa-config-card">
+          <div class="wa-lob-head" style="margin-bottom:8px;">
+            <span class="wa-config-label" style="margin-bottom:0;">Target MTD (Berlaku 1 Bulan)</span>
+            <span id="waVasMonthBadge" class="wa-month-badge">-</span>
+          </div>
+          <div class="wa-vas-grid">
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetQoala">Qoala</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetQoala" inputmode="numeric" placeholder="65.000.000" oninput="onClosingVasMtdTargetInput('qoala', this)">
+              </div>
+            </div>
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetTelkomsel">Telkomsel</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetTelkomsel" inputmode="numeric" placeholder="20.000.000" oninput="onClosingVasMtdTargetInput('telkomsel', this)">
+              </div>
+            </div>
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetXl">XL</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetXl" inputmode="numeric" placeholder="5.000.000" oninput="onClosingVasMtdTargetInput('xl', this)">
+              </div>
+            </div>
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetIndosat">Indosat</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetIndosat" inputmode="numeric" placeholder="15.000.000" oninput="onClosingVasMtdTargetInput('indosat', this)">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <textarea id="closingReportVasText" class="wa-report-textarea" style="min-height:310px;" placeholder="Menyiapkan format laporan Qoala &amp; Operator..."></textarea>
+      </div>
 
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button type="button" class="btn-copy-link" style="padding:12px; font-weight:600;" onclick="copyClosingReport()">
@@ -3662,12 +3779,16 @@
     }
 
     // =========================================================
-    // 4D. LAPORAN CLOSING WHATSAPP HARIAN & BULANAN
+    // 4D. LAPORAN CLOSING WHATSAPP HARIAN & BULANAN (2 TAB)
     // =========================================================
     const closingReportCache = {};
+    let activeClosingReportTab = 1;
+
     const WA_DAILY_TARGET_BY_DATE_KEY = 'digimap_wa_daily_target_by_date_v1';
     const WA_DAILY_TARGET_LAST_KEY = 'digimap_wa_daily_target_last_v1';
     const WA_LOB_FOCUS_KEY = 'digimap_wa_lob_focus_v1';
+    const WA_VAS_MTD_TARGET_BY_MONTH_KEY = 'digimap_wa_vas_mtd_target_by_month_v1';
+    const WA_VAS_MTD_TARGET_LAST_KEY = 'digimap_wa_vas_mtd_target_last_v1';
 
     const DEFAULT_WA_LOB_FOCUS = [
       { name: 'iPhone 15', target: 2 },
@@ -3677,10 +3798,50 @@
       { name: 'Airpods', target: 1 }
     ];
 
+    const DEFAULT_WA_VAS_MTD_TARGETS = {
+      qoala: 0,
+      telkomsel: 0,
+      xl: 0,
+      indosat: 0
+    };
+
     function formatTanggalTitikID(dateStr) {
       if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
       const [y, m, d] = dateStr.split('-');
       return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y}`;
+    }
+
+    function formatTanggalStripID(dateStr) {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+      const [y, m, d] = dateStr.split('-');
+      return `${d.padStart(2, '0')}-${m.padStart(2, '0')}-${y}`;
+    }
+
+    function getMonthKeyFromDateStr(dateStr) {
+      if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+        return dateStr.slice(0, 7);
+      }
+      return getTodayLocalStr().slice(0, 7);
+    }
+
+    function formatMonthLabelID(monthKey) {
+      if (!monthKey || !/^\d{4}-\d{2}$/.test(monthKey)) return monthKey || '';
+      const [y, m] = monthKey.split('-');
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const idx = Math.max(0, Math.min(11, parseInt(m, 10) - 1));
+      return `${months[idx]} ${y}`;
+    }
+
+    function switchClosingReportTab(tabNum) {
+      activeClosingReportTab = (tabNum === 2) ? 2 : 1;
+      const btn1 = document.getElementById('waTabBtn1');
+      const btn2 = document.getElementById('waTabBtn2');
+      const pane1 = document.getElementById('waReportPane1');
+      const pane2 = document.getElementById('waReportPane2');
+      if (btn1) btn1.classList.toggle('active', activeClosingReportTab === 1);
+      if (btn2) btn2.classList.toggle('active', activeClosingReportTab === 2);
+      if (pane1) pane1.style.display = (activeClosingReportTab === 1) ? 'block' : 'none';
+      if (pane2) pane2.style.display = (activeClosingReportTab === 2) ? 'block' : 'none';
     }
 
     function getClosingDailyTargetMap() {
@@ -3732,6 +3893,88 @@
       inp.value = numVal > 0 ? formatAngka(numVal) : '';
       const dateStr = (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
       saveClosingDailyTarget(dateStr, numVal);
+      refreshClosingReportPreview();
+    }
+
+    // --- Target MTD Bulanan untuk Report 2 (Qoala, Telkomsel, XL, Indosat) ---
+    function getClosingVasMtdTargetByMonthMap() {
+      try {
+        const raw = localStorage.getItem(WA_VAS_MTD_TARGET_BY_MONTH_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function normalizeVasTargetObj(obj) {
+      const src = (obj && typeof obj === 'object') ? obj : {};
+      return {
+        qoala: Math.max(0, Math.round(parseNum(src.qoala))),
+        telkomsel: Math.max(0, Math.round(parseNum(src.telkomsel))),
+        xl: Math.max(0, Math.round(parseNum(src.xl))),
+        indosat: Math.max(0, Math.round(parseNum(src.indosat)))
+      };
+    }
+
+    function getSavedClosingVasMtdTargets(dateStr) {
+      const monthKey = getMonthKeyFromDateStr(dateStr);
+      const map = getClosingVasMtdTargetByMonthMap();
+      if (monthKey && Object.prototype.hasOwnProperty.call(map, monthKey)) {
+        return normalizeVasTargetObj(map[monthKey]);
+      }
+      try {
+        const lastRaw = localStorage.getItem(WA_VAS_MTD_TARGET_LAST_KEY);
+        if (lastRaw) {
+          return normalizeVasTargetObj(JSON.parse(lastRaw));
+        }
+      } catch (e) {}
+      return { ...DEFAULT_WA_VAS_MTD_TARGETS };
+    }
+
+    function saveClosingVasMtdTargets(dateStr, updatedObj) {
+      const monthKey = getMonthKeyFromDateStr(dateStr);
+      const cleanObj = normalizeVasTargetObj(updatedObj);
+      try {
+        const map = getClosingVasMtdTargetByMonthMap();
+        if (monthKey) {
+          map[monthKey] = cleanObj;
+          localStorage.setItem(WA_VAS_MTD_TARGET_BY_MONTH_KEY, JSON.stringify(map));
+        }
+        localStorage.setItem(WA_VAS_MTD_TARGET_LAST_KEY, JSON.stringify(cleanObj));
+      } catch (e) {}
+      return cleanObj;
+    }
+
+    function syncClosingVasMtdTargetInputs(dateStr) {
+      const monthKey = getMonthKeyFromDateStr(dateStr);
+      const badge = document.getElementById('waVasMonthBadge');
+      if (badge) badge.textContent = formatMonthLabelID(monthKey);
+
+      const vals = getSavedClosingVasMtdTargets(dateStr);
+      const fieldMap = {
+        qoala: 'closingMtdTargetQoala',
+        telkomsel: 'closingMtdTargetTelkomsel',
+        xl: 'closingMtdTargetXl',
+        indosat: 'closingMtdTargetIndosat'
+      };
+      Object.keys(fieldMap).forEach(key => {
+        const el = document.getElementById(fieldMap[key]);
+        if (el) {
+          el.value = vals[key] > 0 ? formatAngka(vals[key]) : '';
+        }
+      });
+    }
+
+    function onClosingVasMtdTargetInput(key, inp) {
+      const digitsOnly = String(inp.value || '').replace(/[^0-9]/g, '');
+      const numVal = digitsOnly ? parseInt(digitsOnly, 10) : 0;
+      inp.value = numVal > 0 ? formatAngka(numVal) : '';
+
+      const dateStr = (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
+      const current = getSavedClosingVasMtdTargets(dateStr);
+      current[key] = numVal;
+      saveClosingVasMtdTargets(dateStr, current);
       refreshClosingReportPreview();
     }
 
@@ -3904,17 +4147,22 @@
 
     function refreshClosingReportPreview() {
       const dateInp = document.getElementById('closingReportDate');
-      const textArea = document.getElementById('closingReportText');
-      if (!textArea) return;
+      const textArea1 = document.getElementById('closingReportText');
+      const textArea2 = document.getElementById('closingReportVasText');
       const dateStr = (dateInp && dateInp.value) ? dateInp.value : getTodayLocalStr();
-      if (closingReportCache[dateStr]) {
-        textArea.value = buildClosingReportMessage(closingReportCache[dateStr]);
+      const cached = closingReportCache[dateStr];
+      if (cached) {
+        if (textArea1) textArea1.value = buildClosingReportMessage(cached);
+        if (textArea2) textArea2.value = buildClosingReportVasMessage(cached);
+      } else {
+        if (textArea2) textArea2.value = buildClosingReportVasMessage({ date: dateStr, mtd: {} });
       }
     }
 
     function onClosingReportDateChange() {
       const dateStr = (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
       syncClosingDailyTargetInput(dateStr);
+      syncClosingVasMtdTargetInputs(dateStr);
       loadClosingReport(true);
     }
 
@@ -3926,7 +4174,9 @@
       }
       const dateStr = (dateInp && dateInp.value) ? dateInp.value : getTodayLocalStr();
       syncClosingDailyTargetInput(dateStr);
+      syncClosingVasMtdTargetInputs(dateStr);
       renderClosingLobFocusEditor();
+      switchClosingReportTab(activeClosingReportTab);
       document.getElementById('closingReportModal').classList.add('open');
       loadClosingReport(false);
     }
@@ -3981,56 +4231,115 @@
       ].join('\n');
     }
 
+    function buildClosingReportVasMessage(data) {
+      const m = (data && data.mtd && typeof data.mtd === 'object') ? data.mtd : {};
+      const dateStr = (data && data.date) || (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
+      const tglStrip = formatTanggalStripID(dateStr);
+      const targets = getSavedClosingVasMtdTargets(dateStr);
+
+      const storeFallback = (dashboardData && dashboardData.store) ? dashboardData.store : {};
+      const mtdQoala = pickNum(m, ['qoala', 'qoalaSales', 'vas', 'vasSales']) || parseNum(storeFallback.vasSales);
+      const mtdTelkomsel = pickNum(m, ['telkomsel', 'telkomselSales', 'tsel', 'halo']);
+      const mtdXl = pickNum(m, ['xl', 'xlSales']);
+      const mtdIndosat = pickNum(m, ['indosat', 'indosatSales', 'isat', 'im3']);
+
+      const formatCategoryBlock = (title, targetVal, salesVal) => {
+        const tgt = Math.max(0, Math.round(parseNum(targetVal)));
+        const sls = Math.max(0, Math.round(parseNum(salesVal)));
+        const tgtStr = tgt > 0 ? formatAngka(tgt) : '-';
+        const slsStr = sls > 0 ? formatAngka(sls) : '-';
+        const acvStr = (tgt > 0 && sls > 0) ? `${Math.floor((sls / tgt) * 100)}%` : '-';
+        return [
+          title,
+          `MTD Target : ${tgtStr}`,
+          `MTD Sales : ${slsStr}`,
+          `Acv : ${acvStr}`
+        ];
+      };
+
+      return [
+        `*M223 Digimap Jember Roxy Square*`,
+        tglStrip,
+        ``,
+        ...formatCategoryBlock('Qoala', targets.qoala, mtdQoala),
+        ``,
+        ...formatCategoryBlock('Telkomsel', targets.telkomsel, mtdTelkomsel),
+        ``,
+        ...formatCategoryBlock('XL', targets.xl, mtdXl),
+        ``,
+        ...formatCategoryBlock('Indosat', targets.indosat, mtdIndosat)
+      ].join('\n');
+    }
+
     async function loadClosingReport(forceRefresh = false) {
       const dateInp = document.getElementById('closingReportDate');
-      const textArea = document.getElementById('closingReportText');
+      const textArea1 = document.getElementById('closingReportText');
+      const textArea2 = document.getElementById('closingReportVasText');
       const dateStr = (dateInp && dateInp.value) ? dateInp.value : getTodayLocalStr();
 
       if (!forceRefresh && closingReportCache[dateStr]) {
-        textArea.value = buildClosingReportMessage(closingReportCache[dateStr]);
+        if (textArea1) textArea1.value = buildClosingReportMessage(closingReportCache[dateStr]);
+        if (textArea2) textArea2.value = buildClosingReportVasMessage(closingReportCache[dateStr]);
         return;
       }
 
-      textArea.value = 'Mengambil data laporan dari server...';
+      if (textArea1) textArea1.value = 'Mengambil data laporan dari server...';
+      if (textArea2) textArea2.value = 'Mengambil data laporan dari server...';
 
       try {
         const res = await fetch(`${API_URL}?action=getClosingReport&date=${encodeURIComponent(dateStr)}`, { redirect: 'follow' });
         const json = await res.json();
 
         if (!json || json.success === false) {
-          textArea.value = 'Gagal memuat laporan: ' + ((json && json.message) || 'Data tidak tersedia');
+          const errMsg = 'Gagal memuat laporan: ' + ((json && json.message) || 'Data tidak tersedia');
+          if (textArea1) textArea1.value = errMsg;
+          if (textArea2) textArea2.value = errMsg;
           return;
         }
 
         closingReportCache[dateStr] = json;
-        textArea.value = buildClosingReportMessage(json);
+        if (textArea1) textArea1.value = buildClosingReportMessage(json);
+        if (textArea2) textArea2.value = buildClosingReportVasMessage(json);
       } catch (err) {
-        textArea.value = 'Gagal terhubung ke server. Periksa koneksi internet lalu klik Muat Ulang.';
+        const netErr = 'Gagal terhubung ke server. Periksa koneksi internet lalu klik Muat Ulang.';
+        if (textArea1) textArea1.value = netErr;
+        if (textArea2) textArea2.value = netErr;
       }
     }
 
+    function getActiveClosingReportTextarea() {
+      return activeClosingReportTab === 2
+        ? document.getElementById('closingReportVasText')
+        : document.getElementById('closingReportText');
+    }
+
     function copyClosingReport() {
-      const textArea = document.getElementById('closingReportText');
+      const textArea = getActiveClosingReportTextarea();
       const text = textArea ? textArea.value.trim() : '';
       if (!text) return;
 
+      const labelToast = activeClosingReportTab === 2
+        ? 'Laporan Qoala & Operator berhasil disalin!'
+        : 'Laporan Closing Toko berhasil disalin!';
+
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(text)
-          .then(() => showLinkToast('Laporan berhasil disalin!'))
+          .then(() => showLinkToast(labelToast))
           .catch(() => {
             textArea.select();
             document.execCommand('copy');
-            showLinkToast('Laporan berhasil disalin!');
+            showLinkToast(labelToast);
           });
       } else {
         textArea.select();
         document.execCommand('copy');
-        showLinkToast('Laporan berhasil disalin!');
+        showLinkToast(labelToast);
       }
     }
 
     function sendClosingReportToWA() {
-      const text = (document.getElementById('closingReportText').value || '').trim();
+      const textArea = getActiveClosingReportTextarea();
+      const text = textArea ? textArea.value.trim() : '';
       if (!text) return;
       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     }
