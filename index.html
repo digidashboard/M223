@@ -488,6 +488,65 @@
   color: #94A3B8;
   font-weight: 400;
 }
+  
+    /* Tombol & Modal Laporan Closing WA */
+    .btn-wa-report-trigger {
+      background: #1FA855;
+      color: #FFFFFF;
+      border: none;
+      padding: 8px 13px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 2px 6px rgba(31, 168, 85, 0.22);
+      white-space: nowrap;
+    }
+    .btn-wa-report-trigger:active { opacity: 0.9; }
+    .btn-wa-report-trigger .ic { margin-right: 0; width: 14px; height: 14px; }
+
+    .wa-report-toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .wa-report-toolbar .daily-date-field {
+      flex: 1;
+    }
+    .btn-refresh-report {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #C8DFFA;
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .wa-report-textarea {
+      width: 100%;
+      min-height: 290px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface-2);
+      color: var(--text-main);
+      font-size: 12.5px;
+      line-height: 1.5;
+      resize: vertical;
+      outline: none;
+      font-family: inherit;
+    }
+    .wa-report-textarea:focus {
+      border-color: var(--primary);
+      background: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(47, 125, 225, 0.12);
+    }
   </style>
 </head>
 <body>
@@ -521,6 +580,10 @@
     <div id="storeView" style="display:none;">
       <div class="app-head">
         <div><div class="app-head-sub">Digimap Staff Portal</div><div class="app-head-title">Jember Roxy</div></div>
+        <button type="button" class="btn-wa-report-trigger" onclick="openClosingReportModal()">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Laporan WA
+        </button>
       </div>
 
       <div class="hero-ring-card">
@@ -1088,6 +1151,38 @@
         <button type="button" class="btn-outline" style="margin-top:0; padding:13px;" onclick="closeStaffNoteModal()">Batal</button>
         <button type="button" id="btnSnmDelete" class="btn-danger-modal" style="display:none;" onclick="deleteStaffNoteFromModal()">Hapus Semua</button>
         <button type="button" id="btnSnmSave" class="btn-primary" style="margin-top:0; padding:13px;" onclick="saveStaffNoteFromModal()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+    <!-- MODAL LAPORAN CLOSING WHATSAPP -->
+  <div class="link-modal-overlay" id="closingReportModal" onclick="if(event.target===this) closeClosingReportModal()">
+    <div class="link-modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+        <div>
+          <div style="font-size:16px; font-weight:700; color:var(--text-main);">Laporan Closing WA</div>
+          <div style="font-size:11.5px; color:var(--text-muted);">Otomatis dari data sales harian &amp; MTD</div>
+        </div>
+        <button type="button" style="background:#EAF2FD; color:var(--text-muted); border:none; width:32px; height:32px; border-radius:50%; font-weight:700; cursor:pointer;" onclick="closeClosingReportModal()">✕</button>
+      </div>
+
+      <div class="wa-report-toolbar">
+        <div class="daily-date-field">
+          <span class="ddf-lbl">Tanggal Laporan</span>
+          <input type="date" id="closingReportDate" class="daily-date-input" onchange="loadClosingReport(true)">
+        </div>
+        <button type="button" class="btn-refresh-report" onclick="loadClosingReport(true)">Muat Ulang</button>
+      </div>
+
+      <textarea id="closingReportText" class="wa-report-textarea" placeholder="Menyiapkan format laporan..."></textarea>
+
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button type="button" class="btn-copy-link" style="padding:12px; font-weight:600;" onclick="copyClosingReport()">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Salin Teks
+        </button>
+        <button type="button" class="btn-wa-link" style="padding:12px;" onclick="sendClosingReportToWA()">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Kirim WA
+        </button>
       </div>
     </div>
   </div>
@@ -3415,6 +3510,146 @@
     }
 
     // =========================================================
+    // 4D. LAPORAN CLOSING WHATSAPP HARIAN & BULANAN
+    // =========================================================
+    const closingReportCache = {};
+
+    function formatTanggalPanjangID(dateStr) {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+      return `${hari[dt.getDay()]}, ${d} ${bulan[m - 1]} ${y}`;
+    }
+
+    function openClosingReportModal() {
+      const dateInp = document.getElementById('closingReportDate');
+      const storeStartInp = document.getElementById('storeDailyStartDate');
+      if (dateInp && !dateInp.value) {
+        dateInp.value = (storeStartInp && storeStartInp.value) ? storeStartInp.value : getTodayLocalStr();
+      }
+      document.getElementById('closingReportModal').classList.add('open');
+      loadClosingReport(false);
+    }
+
+    function closeClosingReportModal() {
+      document.getElementById('closingReportModal').classList.remove('open');
+    }
+
+    function buildClosingReportMessage(data) {
+      const d = data.daily || {};
+      const m = data.mtd || {};
+      const tglText = formatTanggalPanjangID(data.date);
+
+      const catPriority = ['iPhone', 'iPad', 'Mac', 'Apple Watch', 'AirPods', 'Accessories', 'Proteksi', 'Halo', 'Indosat', 'XL'];
+      const prodMap = {};
+      (data.dailyProducts || []).forEach(item => {
+        const name = String(item.product || '').trim();
+        if (!name) return;
+        const key = name.toUpperCase();
+        if (!prodMap[key]) {
+          prodMap[key] = { name, category: item.category || '', qty: 0 };
+        }
+        prodMap[key].qty += Number(item.qty) || 0;
+      });
+
+      const mergedProducts = Object.values(prodMap)
+        .filter(p => p.qty !== 0)
+        .sort((a, b) => {
+          const ia = catPriority.indexOf(a.category);
+          const ib = catPriority.indexOf(b.category);
+          const pa = ia === -1 ? 99 : ia;
+          const pb = ib === -1 ? 99 : ib;
+          return pa !== pb ? pa - pb : b.qty - a.qty;
+        });
+
+      const productLines = mergedProducts.length > 0
+        ? mergedProducts.map(p => `• ${p.name} (${p.qty} unit)`).join('\n')
+        : '• Tidak ada transaksi produk';
+
+      return [
+        `*CLOSING REPORT DIGIMAP JEMBER ROXY (M223)*`,
+        `Tanggal : ${tglText}`,
+        ``,
+        `*DAILY SALES*`,
+        `• Total Sales : Rp ${formatAngka(d.sales)}`,
+        `• Device : Rp ${formatAngka(d.device)}`,
+        `• Accessories : Rp ${formatAngka(d.accessories)}`,
+        `• Qoala : Rp ${formatAngka(d.qoala)}`,
+        `• Telkomsel : Rp ${formatAngka(d.telkomsel)}`,
+        `• Indosat : Rp ${formatAngka(d.indosat)}`,
+        `• XL : Rp ${formatAngka(d.xl)}`,
+        ``,
+        `*MTD ACHIEVEMENT*`,
+        `• Target : Rp ${formatAngka(m.target)}`,
+        `• Actual : Rp ${formatAngka(m.sales)}`,
+        `• Achv : ${Number(m.acv) || 0}%`,
+        `• MTD Qoala : Rp ${formatAngka(m.qoala)}`,
+        `• MTD Telkomsel : Rp ${formatAngka(m.telkomsel)}`,
+        `• MTD Indosat : Rp ${formatAngka(m.indosat)}`,
+        `• MTD XL : Rp ${formatAngka(m.xl)}`,
+        ``,
+        `*DETAIL PRODUK TERJUAL*`,
+        productLines
+      ].join('\n');
+    }
+
+    async function loadClosingReport(forceRefresh = false) {
+      const dateInp = document.getElementById('closingReportDate');
+      const textArea = document.getElementById('closingReportText');
+      const dateStr = (dateInp && dateInp.value) ? dateInp.value : getTodayLocalStr();
+
+      if (!forceRefresh && closingReportCache[dateStr]) {
+        textArea.value = buildClosingReportMessage(closingReportCache[dateStr]);
+        return;
+      }
+
+      textArea.value = 'Mengambil data laporan dari server...';
+
+      try {
+        const res = await fetch(`${API_URL}?action=getClosingReport&date=${encodeURIComponent(dateStr)}`, { redirect: 'follow' });
+        const json = await res.json();
+
+        if (!json || json.success === false) {
+          textArea.value = 'Gagal memuat laporan: ' + ((json && json.message) || 'Data tidak tersedia');
+          return;
+        }
+
+        closingReportCache[dateStr] = json;
+        textArea.value = buildClosingReportMessage(json);
+      } catch (err) {
+        textArea.value = 'Gagal terhubung ke server. Periksa koneksi internet lalu klik Muat Ulang.';
+      }
+    }
+
+    function copyClosingReport() {
+      const textArea = document.getElementById('closingReportText');
+      const text = textArea ? textArea.value.trim() : '';
+      if (!text) return;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showLinkToast('Laporan berhasil disalin!'))
+          .catch(() => {
+            textArea.select();
+            document.execCommand('copy');
+            showLinkToast('Laporan berhasil disalin!');
+          });
+      } else {
+        textArea.select();
+        document.execCommand('copy');
+        showLinkToast('Laporan berhasil disalin!');
+      }
+    }
+
+    function sendClosingReportToWA() {
+      const text = (document.getElementById('closingReportText').value || '').trim();
+      if (!text) return;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    // =========================================================
     // 5. ADMIN UPLOAD & SINKRONISASI EXCEL / CSV
     // =========================================================
     function readExcelFile(file) {
@@ -3483,6 +3718,7 @@
           dashboardData = null;
           sohList = [];
           Object.keys(dailySalesCache).forEach(k => delete dailySalesCache[k]);
+          Object.keys(closingReportCache).forEach(k => delete closingReportCache[k]);
         } else {
           statusEl.style.color = 'var(--accent-red)';
           statusEl.innerText = (result && result.message) || 'Terjadi kesalahan saat sinkronisasi.';
