@@ -547,6 +547,139 @@
       background: #FFFFFF;
       box-shadow: 0 0 0 3px rgba(47, 125, 225, 0.12);
     }
+
+    .wa-config-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .wa-config-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      display: block;
+      margin-bottom: 5px;
+    }
+    .wa-target-input-wrap {
+      display: flex;
+      align-items: center;
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0 10px;
+      transition: 0.18s;
+    }
+    .wa-target-input-wrap:focus-within {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(47, 125, 225, 0.12);
+    }
+    .wa-target-prefix {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-right: 6px;
+      user-select: none;
+    }
+    .wa-target-input-wrap input {
+      border: none !important;
+      background: transparent !important;
+      padding: 9px 0 !important;
+      margin: 0 !important;
+      font-size: 13.5px !important;
+      font-weight: 600;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      box-shadow: none !important;
+    }
+    .wa-lob-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 7px;
+    }
+    .wa-lob-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-wa-lob-add {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border: 1px solid #C8DFFA;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-wa-lob-reset {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .wa-lob-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .wa-lob-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .wa-lob-row input.wa-lob-name {
+      flex: 1;
+      min-width: 0;
+      margin: 0 !important;
+      padding: 7px 10px !important;
+      font-size: 12.5px !important;
+      font-weight: 500;
+      background: #FFFFFF !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 8px !important;
+    }
+    .wa-lob-row input.wa-lob-qty {
+      width: 58px !important;
+      flex-shrink: 0;
+      margin: 0 !important;
+      padding: 7px 6px !important;
+      font-size: 12.5px !important;
+      font-weight: 600;
+      text-align: center !important;
+      background: #FFFFFF !important;
+      border: 1px solid var(--border) !important;
+      border-radius: 8px !important;
+      font-variant-numeric: tabular-nums;
+    }
+    .wa-lob-row input:focus {
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 2px rgba(47, 125, 225, 0.12);
+    }
+    .btn-wa-lob-del {
+      width: 28px;
+      height: 30px;
+      flex-shrink: 0;
+      border-radius: 8px;
+      border: 1px solid #F5C6C8;
+      background: #FDECEC;
+      color: #C93338;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
   </style>
 </head>
 <body>
@@ -1161,7 +1294,7 @@
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
         <div>
           <div style="font-size:16px; font-weight:700; color:var(--text-main);">Laporan Closing WA</div>
-          <div style="font-size:11.5px; color:var(--text-muted);">Otomatis dari data sales harian &amp; MTD</div>
+          <div style="font-size:11.5px; color:var(--text-muted);">M223 Digimap Jember Roxy Square</div>
         </div>
         <button type="button" style="background:#EAF2FD; color:var(--text-muted); border:none; width:32px; height:32px; border-radius:50%; font-weight:700; cursor:pointer;" onclick="closeClosingReportModal()">✕</button>
       </div>
@@ -1169,9 +1302,28 @@
       <div class="wa-report-toolbar">
         <div class="daily-date-field">
           <span class="ddf-lbl">Tanggal Laporan</span>
-          <input type="date" id="closingReportDate" class="daily-date-input" onchange="loadClosingReport(true)">
+          <input type="date" id="closingReportDate" class="daily-date-input" onchange="onClosingReportDateChange()">
         </div>
         <button type="button" class="btn-refresh-report" onclick="loadClosingReport(true)">Muat Ulang</button>
+      </div>
+
+      <div class="wa-config-card">
+        <label class="wa-config-label" for="closingDailyTargetInput">Target Harian (Isi Manual)</label>
+        <div class="wa-target-input-wrap">
+          <span class="wa-target-prefix">Rp</span>
+          <input type="text" id="closingDailyTargetInput" inputmode="numeric" placeholder="Contoh: 376.537.112" oninput="onClosingDailyTargetInput(this)">
+        </div>
+      </div>
+
+      <div class="wa-config-card">
+        <div class="wa-lob-head">
+          <span class="wa-config-label" style="margin-bottom:0;">LOB Focus (Nama &amp; Target Unit)</span>
+          <div class="wa-lob-head-actions">
+            <button type="button" class="btn-wa-lob-reset" onclick="resetClosingLobFocus()" title="Kembalikan daftar awal">Reset</button>
+            <button type="button" class="btn-wa-lob-add" onclick="addClosingLobFocusRow()">+ Tambah</button>
+          </div>
+        </div>
+        <div id="closingLobFocusList" class="wa-lob-list"></div>
       </div>
 
       <textarea id="closingReportText" class="wa-report-textarea" placeholder="Menyiapkan format laporan..."></textarea>
@@ -3513,14 +3665,257 @@
     // 4D. LAPORAN CLOSING WHATSAPP HARIAN & BULANAN
     // =========================================================
     const closingReportCache = {};
+    const WA_DAILY_TARGET_BY_DATE_KEY = 'digimap_wa_daily_target_by_date_v1';
+    const WA_DAILY_TARGET_LAST_KEY = 'digimap_wa_daily_target_last_v1';
+    const WA_LOB_FOCUS_KEY = 'digimap_wa_lob_focus_v1';
 
-    function formatTanggalPanjangID(dateStr) {
+    const DEFAULT_WA_LOB_FOCUS = [
+      { name: 'iPhone 15', target: 2 },
+      { name: 'Macbook neo', target: 1 },
+      { name: 'iPad 11', target: 1 },
+      { name: 'Watch', target: 1 },
+      { name: 'Airpods', target: 1 }
+    ];
+
+    function formatTanggalTitikID(dateStr) {
       if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
-      const [y, m, d] = dateStr.split('-').map(Number);
-      const dt = new Date(y, m - 1, d);
-      const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-      const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-      return `${hari[dt.getDay()]}, ${d} ${bulan[m - 1]} ${y}`;
+      const [y, m, d] = dateStr.split('-');
+      return `${d.padStart(2, '0')}.${m.padStart(2, '0')}.${y}`;
+    }
+
+    function getClosingDailyTargetMap() {
+      try {
+        const raw = localStorage.getItem(WA_DAILY_TARGET_BY_DATE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function getSavedClosingDailyTarget(dateStr) {
+      const map = getClosingDailyTargetMap();
+      if (dateStr && Object.prototype.hasOwnProperty.call(map, dateStr)) {
+        return parseNum(map[dateStr]);
+      }
+      try {
+        const last = localStorage.getItem(WA_DAILY_TARGET_LAST_KEY);
+        return last ? parseNum(last) : 0;
+      } catch (e) {
+        return 0;
+      }
+    }
+
+    function saveClosingDailyTarget(dateStr, numVal) {
+      const cleanVal = Math.max(0, Math.round(parseNum(numVal)));
+      try {
+        const map = getClosingDailyTargetMap();
+        if (dateStr) {
+          map[dateStr] = cleanVal;
+          localStorage.setItem(WA_DAILY_TARGET_BY_DATE_KEY, JSON.stringify(map));
+        }
+        localStorage.setItem(WA_DAILY_TARGET_LAST_KEY, String(cleanVal));
+      } catch (e) {}
+      return cleanVal;
+    }
+
+    function syncClosingDailyTargetInput(dateStr) {
+      const inp = document.getElementById('closingDailyTargetInput');
+      if (!inp) return;
+      const val = getSavedClosingDailyTarget(dateStr);
+      inp.value = val > 0 ? formatAngka(val) : '';
+    }
+
+    function onClosingDailyTargetInput(inp) {
+      const digitsOnly = String(inp.value || '').replace(/[^0-9]/g, '');
+      const numVal = digitsOnly ? parseInt(digitsOnly, 10) : 0;
+      inp.value = numVal > 0 ? formatAngka(numVal) : '';
+      const dateStr = (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
+      saveClosingDailyTarget(dateStr, numVal);
+      refreshClosingReportPreview();
+    }
+
+    function getClosingLobFocusList() {
+      try {
+        const raw = localStorage.getItem(WA_LOB_FOCUS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed.map(item => ({
+              name: String(item.name || ''),
+              target: Math.max(0, Math.round(parseNum(item.target)))
+            }));
+          }
+        }
+      } catch (e) {}
+      return DEFAULT_WA_LOB_FOCUS.map(x => ({ ...x }));
+    }
+
+    function saveClosingLobFocusList(list) {
+      try {
+        localStorage.setItem(WA_LOB_FOCUS_KEY, JSON.stringify(list));
+      } catch (e) {}
+    }
+
+    function renderClosingLobFocusEditor() {
+      const container = document.getElementById('closingLobFocusList');
+      if (!container) return;
+      const list = getClosingLobFocusList();
+      container.innerHTML = list.map((item, idx) => `
+        <div class="wa-lob-row">
+          <input type="text" class="wa-lob-name" value="${escapeAttr(item.name)}" placeholder="Nama LOB (mis. iPhone 15)" oninput="updateClosingLobFocusRow(${idx}, 'name', this.value)">
+          <input type="number" class="wa-lob-qty" min="0" step="1" inputmode="numeric" value="${item.target}" placeholder="0" oninput="updateClosingLobFocusRow(${idx}, 'target', this.value)">
+          <button type="button" class="btn-wa-lob-del" onclick="removeClosingLobFocusRow(${idx})" title="Hapus baris">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function updateClosingLobFocusRow(idx, field, val) {
+      const list = getClosingLobFocusList();
+      if (!list[idx]) return;
+      if (field === 'name') {
+        list[idx].name = String(val || '');
+      } else if (field === 'target') {
+        list[idx].target = Math.max(0, Math.round(parseNum(val)));
+      }
+      saveClosingLobFocusList(list);
+      refreshClosingReportPreview();
+    }
+
+    function addClosingLobFocusRow() {
+      const list = getClosingLobFocusList();
+      list.push({ name: '', target: 1 });
+      saveClosingLobFocusList(list);
+      renderClosingLobFocusEditor();
+      refreshClosingReportPreview();
+      const inputs = document.querySelectorAll('#closingLobFocusList .wa-lob-name');
+      if (inputs.length > 0) inputs[inputs.length - 1].focus();
+    }
+
+    function removeClosingLobFocusRow(idx) {
+      const list = getClosingLobFocusList();
+      list.splice(idx, 1);
+      saveClosingLobFocusList(list);
+      renderClosingLobFocusEditor();
+      refreshClosingReportPreview();
+    }
+
+    function resetClosingLobFocus() {
+      const defaults = DEFAULT_WA_LOB_FOCUS.map(x => ({ ...x }));
+      saveClosingLobFocusList(defaults);
+      renderClosingLobFocusEditor();
+      refreshClosingReportPreview();
+      showLinkToast('LOB Focus dikembalikan ke default');
+    }
+
+    function isActualDeviceProduct(item) {
+      const cat = String((item && (item.category || item.lob)) || '').trim().toLowerCase();
+      const name = String((item && (item.product || item.description || item.name)) || '').trim().toLowerCase();
+      if (!name) return false;
+
+      // Tolak kategori non-device (Accessories, Proteksi, Operator/VAS, dll)
+      if (cat) {
+        const nonDeviceCats = ['accessories', 'accessory', 'acc', 'proteksi', 'qoala', 'vas', 'halo', 'telkomsel', 'indosat', 'xl', 'sim', 'operator', 'service', 'applecare'];
+        if (nonDeviceCats.some(nd => cat === nd || cat.includes(nd))) return false;
+      }
+
+      // Cek kata kunci aksesoris pada nama produk (kecuali frase "with ... charging case" bawaan AirPods)
+      const cleanedName = name.replace(/with\s+(magsafe|lightning|wireless)?\s*charging\s*case/gi, '');
+      const accPattern = /\b(case|casing|cover|strap|band|loop|link\s*bracelet|milanese|sport\s*band|folio|smart\s*folio|magic\s*keyboard|smart\s*keyboard|apple\s*pencil|pencil|charger|adapter|power\s*adapter|cable|kabel|lightning|usb-c\s*to|magsafe\s*charger|tempered|glass|screen\s*protector|protector|film|sleeve|bag|pouch|stand|dock|hub|dongle|airtag|earpods|cleaning\s*cloth|battery\s*pack)\b/i;
+      if (accPattern.test(cleanedName)) return false;
+
+      if (cat) {
+        const deviceCats = ['iphone', 'ipad', 'mac', 'macbook', 'apple watch', 'watch', 'airpods', 'airpod', 'device'];
+        return deviceCats.some(dc => cat === dc || cat.includes(dc));
+      }
+      return true;
+    }
+
+    function matchLobFocusItem(prodName, prodCat, focusLabel) {
+      const p = String(prodName || '').trim().toLowerCase();
+      const c = String(prodCat || '').trim().toLowerCase();
+      const lbl = String(focusLabel || '').trim().toLowerCase();
+      if (!p || !lbl) return false;
+
+      // 1. Watch -> seluruh Apple Watch (kecuali label spesifik seperti "Watch Ultra")
+      if (lbl === 'watch' || lbl === 'apple watch') {
+        if (c === 'apple watch' || c === 'watch') return true;
+        return /\b(apple\s*watch|watch\s*(se|s\d+|series|ultra)|aw\s*(se|s\d+|series|ultra|\d+))\b/i.test(p);
+      }
+
+      // 2. Airpods -> seluruh AirPods (kecuali label spesifik seperti "AirPods Pro")
+      if (lbl === 'airpods' || lbl === 'airpod') {
+        if (c === 'airpods' || c === 'airpod') return true;
+        return /\bairpods?\b/i.test(p);
+      }
+
+      // 3. Macbook neo / MBN -> biasanya berkode MBN di SPW/MSR
+      if (lbl.includes('macbook neo') || lbl === 'mbn') {
+        if (c && c !== 'mac' && c !== 'macbook' && c !== 'device') return false;
+        return /\bmbn\d*\b/i.test(p) || /macbook\s*neo/i.test(p);
+      }
+
+      // 4. iPhone 15 -> seluruh seri iPhone 15 termasuk 15 Plus (jika label tidak mengunci varian tertentu)
+      if (/^iphone\s*15$/i.test(lbl)) {
+        if (c && c !== 'iphone' && c !== 'device') return false;
+        return /\biphone\s*15\b/i.test(p);
+      }
+
+      // 5. iPad 11 -> iPad generasi ke-11 (termasuk kode A16 / 11th Gen), bukan iPad Pro 11 / iPad Air 11
+      if (/^ipad\s*11$/i.test(lbl)) {
+        if (c && c !== 'ipad' && c !== 'device') return false;
+        if (/\b(pro|air|mini)\b/i.test(p)) return false;
+        return /\bipad\b/i.test(p) && (/\b11(th)?\b/i.test(p) || /\ba16\b/i.test(p));
+      }
+
+      // 6. Pencocokan dinamis untuk nama LOB Focus lain yang diubah/ditambah pengguna
+      let normalizedLbl = lbl
+        .replace(/\bmbn\b/g, 'macbook neo')
+        .replace(/\bmba\b/g, 'macbook air')
+        .replace(/\bmbp\b/g, 'macbook pro')
+        .replace(/\baw\b/g, 'apple watch');
+
+      const expandedProd = p
+        .replace(/\bmbn\b/g, 'mbn macbook neo')
+        .replace(/\bmba\b/g, 'mba macbook air')
+        .replace(/\bmbp\b/g, 'mbp macbook pro')
+        .replace(/\baw\b/g, 'aw apple watch');
+
+      const tokens = normalizedLbl.split(/\s+/).filter(Boolean);
+      if (tokens.length === 0) return false;
+      return tokens.every(tok => {
+        const escaped = tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`\\b${escaped}(?:th|nd|rd|st)?\\b`, 'i').test(expandedProd);
+      });
+    }
+
+    function countLobFocusSold(dailyProducts, focusLabel) {
+      let totalQty = 0;
+      (dailyProducts || []).forEach(item => {
+        if (!isActualDeviceProduct(item)) return;
+        const prodName = item.product || item.description || item.name || '';
+        const prodCat = item.category || item.lob || '';
+        if (matchLobFocusItem(prodName, prodCat, focusLabel)) {
+          totalQty += Number(item.qty) || 0;
+        }
+      });
+      return Math.round(totalQty);
+    }
+
+    function refreshClosingReportPreview() {
+      const dateInp = document.getElementById('closingReportDate');
+      const textArea = document.getElementById('closingReportText');
+      if (!textArea) return;
+      const dateStr = (dateInp && dateInp.value) ? dateInp.value : getTodayLocalStr();
+      if (closingReportCache[dateStr]) {
+        textArea.value = buildClosingReportMessage(closingReportCache[dateStr]);
+      }
+    }
+
+    function onClosingReportDateChange() {
+      const dateStr = (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
+      syncClosingDailyTargetInput(dateStr);
+      loadClosingReport(true);
     }
 
     function openClosingReportModal() {
@@ -3529,6 +3924,9 @@
       if (dateInp && !dateInp.value) {
         dateInp.value = (storeStartInp && storeStartInp.value) ? storeStartInp.value : getTodayLocalStr();
       }
+      const dateStr = (dateInp && dateInp.value) ? dateInp.value : getTodayLocalStr();
+      syncClosingDailyTargetInput(dateStr);
+      renderClosingLobFocusEditor();
       document.getElementById('closingReportModal').classList.add('open');
       loadClosingReport(false);
     }
@@ -3540,58 +3938,46 @@
     function buildClosingReportMessage(data) {
       const d = data.daily || {};
       const m = data.mtd || {};
-      const tglText = formatTanggalPanjangID(data.date);
+      const dateStr = data.date || (document.getElementById('closingReportDate')?.value) || getTodayLocalStr();
+      const tglDot = formatTanggalTitikID(dateStr);
 
-      const catPriority = ['iPhone', 'iPad', 'Mac', 'Apple Watch', 'AirPods', 'Accessories', 'Proteksi', 'Halo', 'Indosat', 'XL'];
-      const prodMap = {};
-      (data.dailyProducts || []).forEach(item => {
-        const name = String(item.product || '').trim();
-        if (!name) return;
-        const key = name.toUpperCase();
-        if (!prodMap[key]) {
-          prodMap[key] = { name, category: item.category || '', qty: 0 };
-        }
-        prodMap[key].qty += Number(item.qty) || 0;
+      const dailyTargetInp = document.getElementById('closingDailyTargetInput');
+      const dailyTarget = dailyTargetInp ? parseNum(dailyTargetInp.value) : getSavedClosingDailyTarget(dateStr);
+
+      const lobFocusItems = getClosingLobFocusList().filter(item => String(item.name || '').trim() !== '');
+      const lobFocusLines = lobFocusItems.map(item => {
+        const label = String(item.name || '').trim();
+        const tgt = Math.max(0, Math.round(parseNum(item.target)));
+        const sold = countLobFocusSold(data.dailyProducts || [], label);
+        return `${label} : ${tgt}/${sold}`;
       });
 
-      const mergedProducts = Object.values(prodMap)
-        .filter(p => p.qty !== 0)
-        .sort((a, b) => {
-          const ia = catPriority.indexOf(a.category);
-          const ib = catPriority.indexOf(b.category);
-          const pa = ia === -1 ? 99 : ia;
-          const pb = ib === -1 ? 99 : ib;
-          return pa !== pb ? pa - pb : b.qty - a.qty;
-        });
-
-      const productLines = mergedProducts.length > 0
-        ? mergedProducts.map(p => `• ${p.name} (${p.qty} unit)`).join('\n')
-        : '• Tidak ada transaksi produk';
+      const storeFallback = (dashboardData && dashboardData.store) ? dashboardData.store : {};
+      const mtdTarget = parseNum(m.target) || parseNum(storeFallback.totalTarget);
+      const mtdSales = parseNum(m.sales) || parseNum(storeFallback.totalSales);
+      const mtdAcv = parseNum(m.acv) > 0
+        ? Math.round(parseNum(m.acv))
+        : (mtdTarget > 0 ? Math.round((mtdSales / mtdTarget) * 100) : 0);
 
       return [
-        `*CLOSING REPORT DIGIMAP JEMBER ROXY (M223)*`,
-        `Tanggal : ${tglText}`,
+        `M223 Digimap Jember Roxy Square ${tglDot}`,
         ``,
-        `*DAILY SALES*`,
-        `• Total Sales : Rp ${formatAngka(d.sales)}`,
-        `• Device : Rp ${formatAngka(d.device)}`,
-        `• Accessories : Rp ${formatAngka(d.accessories)}`,
-        `• Qoala : Rp ${formatAngka(d.qoala)}`,
-        `• Telkomsel : Rp ${formatAngka(d.telkomsel)}`,
-        `• Indosat : Rp ${formatAngka(d.indosat)}`,
-        `• XL : Rp ${formatAngka(d.xl)}`,
+        `Target : ${formatAngka(dailyTarget)}`,
+        `Sales : ${formatAngka(d.sales)}`,
+        `Device : ${formatAngka(d.device)}`,
+        `Accessories : ${formatAngka(d.accessories)}`,
         ``,
-        `*MTD ACHIEVEMENT*`,
-        `• Target : Rp ${formatAngka(m.target)}`,
-        `• Actual : Rp ${formatAngka(m.sales)}`,
-        `• Achv : ${Number(m.acv) || 0}%`,
-        `• MTD Qoala : Rp ${formatAngka(m.qoala)}`,
-        `• MTD Telkomsel : Rp ${formatAngka(m.telkomsel)}`,
-        `• MTD Indosat : Rp ${formatAngka(m.indosat)}`,
-        `• MTD XL : Rp ${formatAngka(m.xl)}`,
+        `LOB focus :`,
+        ...lobFocusLines,
         ``,
-        `*DETAIL PRODUK TERJUAL*`,
-        productLines
+        `Qoala : ${formatAngka(d.qoala)} / ${formatAngka(m.qoala)}`,
+        `Telkomsel : ${formatAngka(d.telkomsel)} / ${formatAngka(m.telkomsel)}`,
+        `Indosat : ${formatAngka(d.indosat)} / ${formatAngka(m.indosat)}`,
+        `XL : ${formatAngka(d.xl)} / ${formatAngka(m.xl)}`,
+        ``,
+        `Target : ${formatAngka(mtdTarget)}`,
+        `Acv : ${mtdAcv}%`,
+        `Sales : ${formatAngka(mtdSales)}`
       ].join('\n');
     }
 
