@@ -76,6 +76,149 @@
     .qty-label { font-size: 11px; color: var(--text-muted); font-weight: 500; margin-bottom: 2px; }
     .qty-val { font-size: 17px; font-weight: 600; color: var(--text-main); }
 
+    /* Interactive LOB Breakdown Cards & Modal */
+    .qty-card-clickable {
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.14s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+    .qty-card-clickable:hover {
+      border-color: var(--primary);
+      box-shadow: 0 4px 12px rgba(47, 125, 225, 0.10);
+      transform: translateY(-1px);
+    }
+    .qty-card-clickable:active {
+      transform: scale(0.97);
+    }
+    .qty-tap-hint {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--primary);
+      opacity: 0.85;
+    }
+    .bd-lob-pills {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .bd-lob-pills::-webkit-scrollbar { display: none; }
+    .bd-lob-pill {
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .bd-lob-pill.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+    .bd-summary-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .bd-stat-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 12px;
+    }
+    .bd-stat-lbl {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+    .bd-stat-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+    }
+    .bd-table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      max-height: 46vh;
+      overflow-y: auto;
+      background: #FFFFFF;
+    }
+    .bd-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .bd-table thead th {
+      position: sticky;
+      top: 0;
+      background: var(--surface-2);
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      z-index: 1;
+    }
+    .bd-table tbody td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #F1F4F8;
+      color: var(--text-main);
+      vertical-align: middle;
+    }
+    .bd-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .bd-prod-name {
+      font-weight: 600;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--text-main);
+    }
+    .bd-prod-sub {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+    .bd-qty-badge {
+      display: inline-block;
+      min-width: 26px;
+      padding: 3px 7px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 11.5px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .bd-sales-cell {
+      text-align: right;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      font-size: 11.5px;
+    }
+
+
     /* Grid 5 kolom untuk LOB bulanan dan harian */
     #qtyKPI { width: 100%; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 18px; }
     #qtyKPI .qty-card { min-width: 0; padding: 10px 2px; border-radius: 12px; }
@@ -819,7 +962,7 @@
       /* Pop-up */
       .link-modal-box { max-width: 520px; }
       #bulkMatrixModal .link-modal-box { max-width: 640px; }
-      #closingReportModal .link-modal-box { max-width: 600px; }
+      #closingReportModal .link-modal-box, #lobBreakdownModal .link-modal-box { max-width: 620px; }
       .link-toast { top: 22px; }
     }
   </style>
@@ -978,11 +1121,11 @@
       </div>
 
       <div class="qty-row-scroll">
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="storeDailyQtyIphone">0</div><div class="qty-label">iPhone</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="storeDailyQtyIpad">0</div><div class="qty-label">iPad</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="qty-val" id="storeDailyQtyMac">0</div><div class="qty-label">Mac</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="M16.13 7.66l-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05m.01 8.68l.78 4.05a2 2 0 0 0 2 1.61h2.68a2 2 0 0 0 2-1.61l.81-4.05"/></svg></div><div class="qty-val" id="storeDailyQtyWatch">0</div><div class="qty-label">Watch</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div><div class="qty-val" id="storeDailyQtyAirpods">0</div><div class="qty-label">AirPods</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'iPhone')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'iPhone');}" title="Lihat detail penjualan iPhone"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="storeDailyQtyIphone">0</div><div class="qty-label">iPhone</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'iPad')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'iPad');}" title="Lihat detail penjualan iPad"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="storeDailyQtyIpad">0</div><div class="qty-label">iPad</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'Mac')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'Mac');}" title="Lihat detail penjualan Mac"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="qty-val" id="storeDailyQtyMac">0</div><div class="qty-label">Mac</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'Watch')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'Watch');}" title="Lihat detail penjualan Watch"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="M16.13 7.66l-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05m.01 8.68l.78 4.05a2 2 0 0 0 2 1.61h2.68a2 2 0 0 0 2-1.61l.81-4.05"/></svg></div><div class="qty-val" id="storeDailyQtyWatch">0</div><div class="qty-label">Watch</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'AirPods')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'AirPods');}" title="Lihat detail penjualan AirPods"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div><div class="qty-val" id="storeDailyQtyAirpods">0</div><div class="qty-label">AirPods</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
       </div>
 
       <div class="section-title">Klasemen staf</div>
@@ -1092,11 +1235,11 @@
       </div>
 
       <div class="qty-row-scroll">
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="dailyQtyIphone">0</div><div class="qty-label">iPhone</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="dailyQtyIpad">0</div><div class="qty-label">iPad</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="qty-val" id="dailyQtyMac">0</div><div class="qty-label">Mac</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="M16.13 7.66l-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05m.01 8.68l.78 4.05a2 2 0 0 0 2 1.61h2.68a2 2 0 0 0 2-1.61l.81-4.05"/></svg></div><div class="qty-val" id="dailyQtyWatch">0</div><div class="qty-label">Watch</div></div>
-        <div class="qty-card"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div><div class="qty-val" id="dailyQtyAirpods">0</div><div class="qty-label">AirPods</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('staff', 'iPhone')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('staff', 'iPhone');}" title="Lihat detail penjualan iPhone staf"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="dailyQtyIphone">0</div><div class="qty-label">iPhone</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('staff', 'iPad')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('staff', 'iPad');}" title="Lihat detail penjualan iPad staf"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="dailyQtyIpad">0</div><div class="qty-label">iPad</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('staff', 'Mac')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('staff', 'Mac');}" title="Lihat detail penjualan Mac staf"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="qty-val" id="dailyQtyMac">0</div><div class="qty-label">Mac</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('staff', 'Watch')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('staff', 'Watch');}" title="Lihat detail penjualan Watch staf"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="M16.13 7.66l-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05m.01 8.68l.78 4.05a2 2 0 0 0 2 1.61h2.68a2 2 0 0 0 2-1.61l.81-4.05"/></svg></div><div class="qty-val" id="dailyQtyWatch">0</div><div class="qty-label">Watch</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
+        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('staff', 'AirPods')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('staff', 'AirPods');}" title="Lihat detail penjualan AirPods staf"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div><div class="qty-val" id="dailyQtyAirpods">0</div><div class="qty-label">AirPods</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
       </div>
 
       <button type="button" class="btn-back-bottom" onclick="backToStoreOverview()">&lsaquo; Kembali ke Overview Toko</button>
@@ -1446,6 +1589,67 @@
         <button type="button" class="btn-outline" style="margin-top:0; padding:13px;" onclick="closeStaffNoteModal()">Batal</button>
         <button type="button" id="btnSnmDelete" class="btn-danger-modal" style="display:none;" onclick="deleteStaffNoteFromModal()">Hapus Semua</button>
         <button type="button" id="btnSnmSave" class="btn-primary" style="margin-top:0; padding:13px;" onclick="saveStaffNoteFromModal()">Simpan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL BREAKDOWN PRODUK PER LOB & PERIODE -->
+  <div class="link-modal-overlay" id="lobBreakdownModal" onclick="if(event.target===this) closeProductBreakdownModal()">
+    <div class="link-modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px;">
+        <div>
+          <div style="font-size:16px; font-weight:700; color:var(--text-main);" id="bdModalTitle">Breakdown Produk</div>
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:2px;" id="bdModalSubtitle">Periode &bull; Semua Staf</div>
+        </div>
+        <button type="button" style="background:#EAF2FD; color:var(--text-muted); border:none; width:32px; height:32px; border-radius:50%; font-weight:700; cursor:pointer; flex-shrink:0;" onclick="closeProductBreakdownModal()">&#10005;</button>
+      </div>
+
+      <!-- Filter Kategori LOB -->
+      <div class="bd-lob-pills" id="bdLobPills">
+        <button type="button" class="bd-lob-pill" data-lob="iPhone" onclick="switchProductBreakdownLob('iPhone')">iPhone</button>
+        <button type="button" class="bd-lob-pill" data-lob="iPad" onclick="switchProductBreakdownLob('iPad')">iPad</button>
+        <button type="button" class="bd-lob-pill" data-lob="Mac" onclick="switchProductBreakdownLob('Mac')">Mac</button>
+        <button type="button" class="bd-lob-pill" data-lob="Watch" onclick="switchProductBreakdownLob('Watch')">Watch</button>
+        <button type="button" class="bd-lob-pill" data-lob="AirPods" onclick="switchProductBreakdownLob('AirPods')">AirPods</button>
+        <button type="button" class="bd-lob-pill" data-lob="Semua" onclick="switchProductBreakdownLob('Semua')">Semua</button>
+      </div>
+
+      <!-- Toggle Mode Tampilan: Ringkasan Model vs Detail Varian (sesuai 2 tabel Google Sheet) -->
+      <div class="wa-report-tabs" style="margin-bottom:10px;">
+        <button type="button" id="bdModeBtnModel" class="wa-report-tab-btn active" onclick="switchProductBreakdownMode('model')">Ringkasan Model</button>
+        <button type="button" id="bdModeBtnVariant" class="wa-report-tab-btn" onclick="switchProductBreakdownMode('variant')">Detail Varian (SKU)</button>
+      </div>
+
+      <div class="bd-summary-strip">
+        <div class="bd-stat-box">
+          <div class="bd-stat-lbl">Total Terjual</div>
+          <div class="bd-stat-val" id="bdTotalQty">0 Unit</div>
+        </div>
+        <div class="bd-stat-box">
+          <div class="bd-stat-lbl">Total Sales</div>
+          <div class="bd-stat-val" id="bdTotalSales">Rp 0</div>
+        </div>
+      </div>
+
+      <div id="bdLoadingBox" style="text-align:center; padding:26px 12px; color:var(--text-muted); font-size:12.5px; display:none;">
+        Memuat rincian produk...
+      </div>
+
+      <div id="bdEmptyBox" style="text-align:center; padding:26px 12px; color:var(--text-muted); font-size:12.5px; display:none; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
+        Belum ada penjualan produk pada kategori dan periode ini.
+      </div>
+
+      <div class="bd-table-wrap" id="bdTableWrap" style="display:none;">
+        <table class="bd-table">
+          <thead>
+            <tr>
+              <th id="bdColProduct">Model Produk</th>
+              <th style="text-align:center; width:64px;">Qty</th>
+              <th style="text-align:right; width:115px;">Total Sales</th>
+            </tr>
+          </thead>
+          <tbody id="bdTableBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -4627,6 +4831,279 @@
     // =========================================================
     // INISIALISASI SAAT HALAMAN DIBUKA
     // =========================================================
+
+    // =========================================================
+    // FITUR BREAKDOWN PRODUK PER LOB & PERIODE TANGGAL
+    // =========================================================
+    const productBreakdownCache = {};
+    let bdCurrentScope = 'store';
+    let bdCurrentLob = 'iPhone';
+    let bdCurrentMode = 'model'; // 'model' | 'variant'
+    let bdCurrentStartDate = '';
+    let bdCurrentEndDate = '';
+    let bdCurrentStaff = '';
+
+    function normalizeLobCategory(rawLob, rawName) {
+      const c = String(rawLob || '').trim().toLowerCase();
+      const n = String(rawName || '').trim().toLowerCase();
+      if (c === 'iphone' || c.includes('iphone')) return 'iPhone';
+      if (c === 'ipad' || c.includes('ipad')) return 'iPad';
+      if (c === 'mac' || c === 'macbook' || c.includes('mac')) return 'Mac';
+      if (c === 'watch' || c === 'apple watch' || c.includes('watch')) return 'Watch';
+      if (c === 'airpods' || c === 'airpod' || c.includes('airpod')) return 'AirPods';
+
+      if (/\biphone\b/.test(n)) return 'iPhone';
+      if (/\bipad\b/.test(n)) return 'iPad';
+      if (/\b(macbook|imac|mac\s*mini|mac\s*studio|mac\s*pro|mbn|mba|mbp)\b/.test(n)) return 'Mac';
+      if (/\b(apple\s*watch|watch\s*(se|s\d+|series|ultra)|aw\s*(se|s\d+|series|ultra|\d+))\b/.test(n)) return 'Watch';
+      if (/\bairpods?\b/.test(n)) return 'AirPods';
+      return '';
+    }
+
+    function deriveBaseModelName(productName, lob) {
+      const s = String(productName || '').trim().toUpperCase();
+      if (!s) return '-';
+
+      if (lob === 'Mac') {
+        const macCut = s.replace(/\/(8|16|24|32|36|48|64|96|128)\s*GB.*$/i, '/');
+        if (macCut !== s) return macCut.trim();
+        return s.replace(/\b(256|512)\s*GB.*$/i, '').replace(/\b(1|2|4)\s*TB.*$/i, '').trim();
+      }
+
+      if (lob === 'iPhone' || lob === 'iPad') {
+        return s
+          .replace(/\b(32|64|128|256|512)\s*GB\b.*$/i, '')
+          .replace(/\b(1|2)\s*TB\b.*$/i, '')
+          .replace(/\s+(WIFI|CELLULAR|5G)\b.*$/i, '')
+          .trim();
+      }
+
+      if (lob === 'Watch') {
+        return s
+          .replace(/\b(40|41|42|44|45|46|49)\s*MM\b.*$/i, (m) => m.toUpperCase())
+          .replace(/\b(SPORT\s*BAND|SPORT\s*LOOP|MILANESE|ALPINE|TRAIL|OCEAN|LINK\s*BRACELET|S\/M|M\/L)\b.*$/i, '')
+          .trim();
+      }
+
+      if (lob === 'AirPods') {
+        return s
+          .replace(/\bWITH\s+(MAGSAFE|LIGHTNING|WIRELESS)?\s*CHARGING\s*CASE\b.*$/i, '')
+          .replace(/[-/]\s*(IND|ID|ZP|PA)\b.*$/i, '')
+          .trim();
+      }
+
+      return s;
+    }
+
+    function openProductBreakdownModal(scope, lob) {
+      bdCurrentScope = scope || 'store';
+      bdCurrentLob = lob || 'iPhone';
+
+      if (bdCurrentScope === 'staff') {
+        bdCurrentStartDate = (document.getElementById('dailyStartDate')?.value) || getTodayLocalStr();
+        bdCurrentEndDate = (document.getElementById('dailyEndDate')?.value) || bdCurrentStartDate;
+        bdCurrentStaff = currentSelectedStaff || '';
+      } else {
+        bdCurrentStartDate = (document.getElementById('storeDailyStartDate')?.value) || getTodayLocalStr();
+        bdCurrentEndDate = (document.getElementById('storeDailyEndDate')?.value) || bdCurrentStartDate;
+        bdCurrentStaff = '';
+      }
+
+      if (bdCurrentStartDate > bdCurrentEndDate) {
+        const tmp = bdCurrentStartDate;
+        bdCurrentStartDate = bdCurrentEndDate;
+        bdCurrentEndDate = tmp;
+      }
+
+      updateProductBreakdownHeader();
+      updateProductBreakdownPills();
+      updateProductBreakdownModeButtons();
+      document.getElementById('lobBreakdownModal').classList.add('open');
+      loadProductBreakdownData();
+    }
+
+    function closeProductBreakdownModal() {
+      document.getElementById('lobBreakdownModal').classList.remove('open');
+    }
+
+    function switchProductBreakdownLob(lob) {
+      bdCurrentLob = lob;
+      updateProductBreakdownHeader();
+      updateProductBreakdownPills();
+      renderProductBreakdownTable();
+    }
+
+    function switchProductBreakdownMode(mode) {
+      bdCurrentMode = mode;
+      updateProductBreakdownModeButtons();
+      renderProductBreakdownTable();
+    }
+
+    function updateProductBreakdownHeader() {
+      const titleEl = document.getElementById('bdModalTitle');
+      const subEl = document.getElementById('bdModalSubtitle');
+      const labelLob = bdCurrentLob === 'Semua' ? 'Semua Device' : bdCurrentLob;
+      if (titleEl) titleEl.innerText = `Breakdown ${labelLob}`;
+
+      const periodText = (bdCurrentStartDate === bdCurrentEndDate)
+        ? formatShortDateID(bdCurrentStartDate)
+        : `${formatShortDateID(bdCurrentStartDate)} – ${formatShortDateID(bdCurrentEndDate)}`;
+      const scopeText = (bdCurrentScope === 'staff' && bdCurrentStaff)
+        ? bdCurrentStaff
+        : 'Semua Staf (Toko)';
+      if (subEl) subEl.innerText = `${periodText} • ${scopeText}`;
+    }
+
+    function updateProductBreakdownPills() {
+      document.querySelectorAll('#bdLobPills .bd-lob-pill').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-lob') === bdCurrentLob);
+      });
+    }
+
+    function updateProductBreakdownModeButtons() {
+      const btnModel = document.getElementById('bdModeBtnModel');
+      const btnVar = document.getElementById('bdModeBtnVariant');
+      const colProd = document.getElementById('bdColProduct');
+      if (btnModel) btnModel.classList.toggle('active', bdCurrentMode === 'model');
+      if (btnVar) btnVar.classList.toggle('active', bdCurrentMode === 'variant');
+      if (colProd) colProd.innerText = bdCurrentMode === 'model' ? 'Model Produk' : 'Detail Varian (SKU)';
+    }
+
+    async function loadProductBreakdownData() {
+      const cacheKey = `${bdCurrentStartDate}|${bdCurrentEndDate}|${bdCurrentStaff}`;
+      if (productBreakdownCache[cacheKey]) {
+        renderProductBreakdownTable();
+        return;
+      }
+
+      const loadingEl = document.getElementById('bdLoadingBox');
+      const emptyEl = document.getElementById('bdEmptyBox');
+      const tableWrap = document.getElementById('bdTableWrap');
+      if (loadingEl) loadingEl.style.display = 'block';
+      if (emptyEl) emptyEl.style.display = 'none';
+      if (tableWrap) tableWrap.style.display = 'none';
+
+      try {
+        const url = `${API_URL}?action=getProductBreakdown&startDate=${encodeURIComponent(bdCurrentStartDate)}&endDate=${encodeURIComponent(bdCurrentEndDate)}&staff=${encodeURIComponent(bdCurrentStaff)}`;
+        const res = await fetch(url, { redirect: 'follow' });
+        const json = await res.json();
+
+        if (json && json.status === 'success' && Array.isArray(json.details)) {
+          productBreakdownCache[cacheKey] = {
+            details: json.details,
+            summary: Array.isArray(json.summary) ? json.summary : null
+          };
+          renderProductBreakdownTable();
+          return;
+        }
+        throw new Error((json && json.message) || 'Endpoint getProductBreakdown belum tersedia');
+      } catch (err) {
+        if (bdCurrentScope === 'store') {
+          const dates = buildDateList(bdCurrentStartDate, bdCurrentEndDate);
+          if (dates.length <= 7) {
+            try {
+              const fallbackItems = [];
+              await Promise.all(dates.map(async (d) => {
+                if (!closingReportCache[d]) {
+                  const r = await fetch(`${API_URL}?action=getClosingReport&date=${encodeURIComponent(d)}`, { redirect: 'follow' });
+                  const j = await r.json();
+                  if (j && j.status === 'success') closingReportCache[d] = j;
+                }
+                const rep = closingReportCache[d];
+                if (rep && Array.isArray(rep.dailyProducts)) {
+                  rep.dailyProducts.forEach(p => fallbackItems.push(p));
+                }
+              }));
+              productBreakdownCache[cacheKey] = { details: fallbackItems, summary: null };
+              renderProductBreakdownTable();
+              return;
+            } catch (_) {}
+          }
+        }
+
+        if (loadingEl) loadingEl.style.display = 'none';
+        if (emptyEl) {
+          emptyEl.style.display = 'block';
+          emptyEl.innerHTML = `Belum dapat memuat breakdown.<br><span style="font-size:11px;">Pastikan fungsi <b>getProductBreakdown</b> sudah ditambahkan &amp; di-deploy di Code.gs.</span>`;
+        }
+      }
+    }
+
+    function renderProductBreakdownTable() {
+      const loadingEl = document.getElementById('bdLoadingBox');
+      const emptyEl = document.getElementById('bdEmptyBox');
+      const tableWrap = document.getElementById('bdTableWrap');
+      const tbody = document.getElementById('bdTableBody');
+
+      if (loadingEl) loadingEl.style.display = 'none';
+
+      const cacheKey = `${bdCurrentStartDate}|${bdCurrentEndDate}|${bdCurrentStaff}`;
+      const cached = productBreakdownCache[cacheKey];
+      const rawDetails = (cached && Array.isArray(cached.details)) ? cached.details : [];
+
+      const filteredVariants = [];
+      rawDetails.forEach(item => {
+        if (!isActualDeviceProduct(item)) return;
+        const name = String(item.product || item.description || item.name || '').trim();
+        const lob = normalizeLobCategory(item.lob || item.category, name);
+        if (!lob) return;
+        if (bdCurrentLob !== 'Semua' && lob.toLowerCase() !== bdCurrentLob.toLowerCase()) return;
+
+        const qty = Number(item.qty) || 0;
+        const sales = Number(item.sales || item.totalSales || item.amount) || 0;
+        if (qty === 0 && sales === 0) return;
+
+        filteredVariants.push({ lob, product: name, qty, sales });
+      });
+
+      const groupedMap = {};
+      filteredVariants.forEach(row => {
+        const keyLabel = (bdCurrentMode === 'model')
+          ? deriveBaseModelName(row.product, row.lob)
+          : row.product.toUpperCase();
+        const mapKey = `${row.lob}|${keyLabel}`;
+        if (!groupedMap[mapKey]) {
+          groupedMap[mapKey] = { lob: row.lob, label: keyLabel, qty: 0, sales: 0 };
+        }
+        groupedMap[mapKey].qty += row.qty;
+        groupedMap[mapKey].sales += row.sales;
+      });
+
+      const rows = Object.values(groupedMap).sort((a, b) => (b.qty - a.qty) || (b.sales - a.sales));
+      const totalQty = rows.reduce((acc, r) => acc + r.qty, 0);
+      const totalSales = rows.reduce((acc, r) => acc + r.sales, 0);
+
+      const totalQtyEl = document.getElementById('bdTotalQty');
+      const totalSalesEl = document.getElementById('bdTotalSales');
+      if (totalQtyEl) totalQtyEl.innerText = `${formatAngka(totalQty)} Unit`;
+      if (totalSalesEl) totalSalesEl.innerText = `Rp ${formatAngka(totalSales)}`;
+
+      if (rows.length === 0) {
+        if (tableWrap) tableWrap.style.display = 'none';
+        if (emptyEl) {
+          emptyEl.style.display = 'block';
+          emptyEl.innerText = `Tidak ada penjualan ${bdCurrentLob === 'Semua' ? 'device' : bdCurrentLob} pada periode ini.`;
+        }
+        return;
+      }
+
+      if (emptyEl) emptyEl.style.display = 'none';
+      if (tableWrap) tableWrap.style.display = 'block';
+
+      if (tbody) {
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td>
+              <div class="bd-prod-name">${escapeHtml(r.label)}</div>
+              ${bdCurrentLob === 'Semua' ? `<div class="bd-prod-sub">${escapeHtml(r.lob)}</div>` : ''}
+            </td>
+            <td style="text-align:center;"><span class="bd-qty-badge">${formatAngka(r.qty)}</span></td>
+            <td class="bd-sales-cell">${r.sales > 0 ? formatAngka(r.sales) : '-'}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       const today = getTodayLocalStr();
       const storeStartInp = document.getElementById('storeDailyStartDate');
