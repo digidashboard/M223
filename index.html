@@ -67,14 +67,14 @@
     .kpi-card { background: var(--card-bg); padding: 14px; border-radius: var(--radius-medium); border: 1px solid var(--border); box-shadow: var(--shadow-soft); display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden; }
     .kpi-bg-icon { display: none; }
     .kpi-title { font-size: 12px; color: var(--text-muted); font-weight: 500; margin-bottom: 4px; z-index: 1; }
-    .kpi-value { font-size: 16px; font-weight: 600; color: var(--text-main); z-index: 1; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; }
+    .kpi-value { font-size: clamp(14.5px, 4.1vw, 17px) !important; font-weight: 600; color: var(--text-main); z-index: 1; letter-spacing: -0.3px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .kpi-rank-badge { position: absolute; top: 12px; right: 12px; background: #FFF4D6; color: #A86B00; min-width: 32px; height: 28px; padding: 0 8px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; }
 
     .section-title { font-size: 15px; font-weight: 600; color: var(--text-main); margin: 22px 0 10px 2px; }
     .qty-card { background: var(--card-bg); padding: 12px 8px; border-radius: var(--radius-medium); border: 1px solid var(--border); text-align: center; min-width: 90px; flex-shrink: 0; }
     .qty-emoji { font-size: 20px; background: var(--primary-soft); width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px auto; }
     .qty-label { font-size: 11px; color: var(--text-muted); font-weight: 500; margin-bottom: 2px; }
-    .qty-val { font-size: 17px; font-weight: 600; color: var(--text-main); }
+    .qty-val { font-size: 17px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; }
 
     /* Interactive LOB Breakdown Cards & Modal */
     .qty-card-clickable {
@@ -243,7 +243,7 @@
     th { background: var(--surface-2); color: var(--text-muted); padding: 11px 14px; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--border); }
     td { padding: 12px 14px; border-bottom: 1px solid #F0F2F6; color: var(--text-main); font-size: 13px; font-weight: 500; }
     tr:last-child td { border-bottom: none; }
-    .qty-badge { background: var(--primary-soft); color: var(--primary); padding: 4px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; display: inline-block; min-width: 42px; text-align: center; }
+    .qty-badge { background: var(--primary-soft); color: var(--primary); padding: 4px 10px; border-radius: 8px; font-weight: 600; font-size: 12.5px; display: inline-block; min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
 
     .payslip { background: #FFFFFF; padding: 0; border-radius: var(--radius-large); margin-top: 10px; overflow: hidden; border: 1px solid var(--border); }
     .payslip-header { background: var(--primary-soft); padding: 20px; text-align: center; color: var(--text-main); border-bottom: 1px solid #D5E6FA; }
@@ -253,10 +253,10 @@
     .payslip-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid #F0F2F6; }
     .payslip-row:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
     .payslip-label { font-size: 13px; color: var(--text-muted); font-weight: 500; }
-    .payslip-value { font-size: 14px; font-weight: 600; color: var(--text-main); }
+    .payslip-value { font-size: 14px; font-weight: 600; color: var(--text-main); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .payslip-total-box { background: var(--surface-2); padding: 16px; border-radius: var(--radius-medium); text-align: center; margin-top: 14px; border: 1px solid var(--border); }
     .payslip-total-label { font-size: 11px; color: var(--text-muted); font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
-    .payslip-total-val { font-size: 25px; color: var(--primary); font-weight: 700; }
+    .payslip-total-val { font-size: 25px; color: var(--primary); font-weight: 700; font-variant-numeric: tabular-nums; }
     .payslip-note { margin-top: 14px; font-size: 11px; color: var(--text-muted); text-align: center; line-height: 1.5; background: var(--surface-2); padding: 12px; border-radius: 10px; }
 
     .c-blue { color: #2F7DE1; } .bg-blue { background: rgba(47, 125, 225, 0.12); } .bar-blue { background-color: #2F7DE1; }
@@ -460,13 +460,13 @@
     .ring-fg { fill: none; stroke: var(--primary); stroke-width: 8; stroke-linecap: round; transition: stroke-dasharray 0.9s cubic-bezier(0.4, 0, 0.2, 1); }
     .ring-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; color: var(--text-main); }
     .ring-info { min-width: 0; flex: 1; }
-    .ring-sub { font-size: 12px; color: var(--text-muted); }
-    .ring-big { font-size: 21px; font-weight: 600; letter-spacing: -0.4px; margin: 1px 0 2px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .ring-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .ring-big { font-size: clamp(17px, 5vw, 21px); font-weight: 600; letter-spacing: -0.4px; margin: 1px 0 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .mini-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 6px; }
     .mini-tile { background: #ECEFF3; border-radius: 12px; padding: 11px 13px; display: flex; flex-direction: column; justify-content: space-between; }
     .mini-top-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px; }
     .mini-title { font-size: 12px; color: var(--text-muted); }
-    .mini-value { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -0.2px; }
+    .mini-value { font-size: clamp(14px, 4vw, 16px); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.3px; }
     .mini-pill { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 7px; white-space: nowrap; }
     .mini-pill-green { background: #DCFCE7; color: #15803D; }
     .mini-pill-blue { background: #DBEAFE; color: #1D4ED8; }
@@ -480,11 +480,17 @@
     .lob-name { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; }
     .lob-ic { display: inline-flex; font-size: 17px; }
     .lob-ic .ic { margin-right: 0; }
-    .lob-pct { font-size: 13px; font-weight: 600; color: var(--text-muted); }
-    .lob-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; }
+    .lob-pct { font-size: 13px; font-weight: 600; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+    .lob-sub { font-size: 11.5px; color: var(--text-muted); margin-top: 5px; font-variant-numeric: tabular-nums; }
     .lob-sub b { color: var(--text-main); font-weight: 600; }
+    .rank-list table { width: 100%; border-collapse: collapse; }
     .rank-list thead { display: none; }
-    .rank-list td { padding: 11px 14px; }
+    .rank-list td { padding: 12px 10px; vertical-align: middle; }
+    .rank-list td:first-child { width: 42px; padding-left: 12px; padding-right: 4px; text-align: center; font-weight: 700; }
+    .rank-list td:nth-child(2) { font-weight: 600; line-height: 1.3; word-break: break-word; padding-left: 6px; padding-right: 8px; }
+    .rank-list td:last-child { width: 1%; white-space: nowrap; padding-left: 6px; padding-right: 12px; text-align: right; font-weight: 700; color: var(--primary); font-variant-numeric: tabular-nums; }
+    .rank-sales-wrap { display: inline-flex; align-items: center; justify-content: flex-end; gap: 5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .rank-sales-arrow { color: var(--text-muted); font-weight: 500; font-size: 15px; line-height: 1; }
     .rank-list tr:active { background-color: var(--surface-2); }
     .btn-back-overview { background: rgba(47, 125, 225, 0.14); border: 1px solid #C8DFFA; color: var(--primary); padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   
@@ -2209,9 +2215,9 @@
           const medal = pos <= 3 ? `<span class="rank-badge rank-${pos}">${pos}</span>` : pos;
           return `
             <tr style="cursor:pointer;" onclick="openStaffPerformance('${escapeAttr(r.name)}')">
-              <td style="text-align:center; font-weight:700;">${medal}</td>
-              <td style="font-weight:600;">${escapeHtml(r.name)}</td>
-              <td style="text-align:right; font-weight:700; color:var(--primary);">${formatAngka(r.sales)} <span style="color:var(--text-muted); font-weight:400; margin-left:4px;">›</span></td>
+              <td>${medal}</td>
+              <td>${escapeHtml(r.name)}</td>
+              <td><span class="rank-sales-wrap"><span>${formatAngka(r.sales)}</span><span class="rank-sales-arrow">›</span></span></td>
             </tr>
           `;
         }).join('');
