@@ -813,7 +813,7 @@
             <span class="mini-pill mini-pill-blue" id="valStoreEstPct">0%</span>
           </div>
           <div class="mini-value">Rp <span id="valStoreEstSales">0</span></div>
-          <div class="mini-sub-note">Proyeksi akhir bulan</div>
+          <div class="mini-sub-note"></div>
         </div>
         <div class="mini-tile">
           <div class="mini-top-row">
@@ -825,7 +825,7 @@
         </div>
       </div>
 
-      <div class="section-title">Breakdown LOB</div>
+      <div class="section-title">LOB</div>
       <div class="lob-list">
         <div class="lob-row">
           <div class="lob-top"><span class="lob-name"><span class="lob-ic c-blue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>Device</span><span class="lob-pct" id="valStoreDevicePct">0%</span></div>
@@ -1984,7 +1984,7 @@
       if (elDaysInfo) {
         const isWeightedSheet = hasCustomTimegone && Math.abs(timegonePct - calendarTgPct) > 0.5;
         if (isWeightedSheet) {
-          elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth} • Bobot Sheet`;
+          elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth}`;
         } else if (refDateStr !== todayStr) {
           elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth} (${formatShortDateID(refDateStr)})`;
         } else {
