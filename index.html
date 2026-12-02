@@ -890,6 +890,16 @@
           <div class="kpi-title">Qoala</div>
           <div class="kpi-value" id="valStoreDailyQoala" style="font-size:17px;">0</div>
         </div>
+        <div class="kpi-card">
+          <div class="kpi-bg-icon"></div>
+          <div class="kpi-title">Telkomsel</div>
+          <div class="kpi-value" id="valStoreDailyTelkomsel" style="font-size:17px;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-bg-icon"></div>
+          <div class="kpi-title">Indosat</div>
+          <div class="kpi-value" id="valStoreDailyIndosat" style="font-size:17px;">0</div>
+        </div>
       </div>
 
       <div class="qty-row-scroll">
@@ -993,6 +1003,16 @@
           <div class="kpi-bg-icon"></div>
           <div class="kpi-title">Qoala</div>
           <div class="kpi-value" id="valDailyQoala" style="font-size:17px;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-bg-icon"></div>
+          <div class="kpi-title">Telkomsel</div>
+          <div class="kpi-value" id="valDailyTelkomsel" style="font-size:17px;">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-bg-icon"></div>
+          <div class="kpi-title">Indosat</div>
+          <div class="kpi-value" id="valDailyIndosat" style="font-size:17px;">0</div>
         </div>
       </div>
 
@@ -2228,7 +2248,7 @@
       try {
         const results = await Promise.all(dateList.map(d => fetchDailyRawForDate(d)));
 
-        let total = 0, device = 0, acc = 0, qoala = 0;
+        let total = 0, device = 0, acc = 0, qoala = 0, telkomsel = 0, indosat = 0;
         let iphone = 0, ipad = 0, mac = 0, watch = 0, airpods = 0;
         let activeDaysCount = 0;
         let effectiveStartStr = startStr;
@@ -2254,7 +2274,9 @@
           device = pickNum(rec, ['deviceSales', 'device', 'deviceAmount', 'salesDevice']);
           acc = pickNum(rec, ['accSales', 'acc', 'accessories', 'accessoriesSales', 'accAmount', 'salesAcc']);
           qoala = pickNum(rec, ['qoalaSales', 'qoala', 'vas', 'vasSales', 'qoalaAmount', 'salesQoala']);
-          total = pickNum(rec, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) || (device + acc + qoala);
+          telkomsel = pickNum(rec, ['telkomselSales', 'telkomsel', 'halo', 'haloSales', 'salesTelkomsel']);
+          indosat = pickNum(rec, ['indosatSales', 'indosat', 'isat', 'salesIndosat']);
+          total = pickNum(rec, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) || (device + acc + qoala + telkomsel + indosat);
           iphone = pickNum(rec, ['qty_iphone', 'qtyIphone', 'iphoneQty', 'iPhone', 'iphone']);
           ipad = pickNum(rec, ['qty_ipad', 'qtyIpad', 'ipadQty', 'iPad', 'ipad']);
           mac = pickNum(rec, ['qty_mac', 'qtyMac', 'macQty', 'Mac', 'mac', 'macbook']);
@@ -2276,7 +2298,9 @@
             const dDev = pickNum(rec, ['deviceSales', 'device', 'deviceAmount', 'salesDevice']);
             const dAcc = pickNum(rec, ['accSales', 'acc', 'accessories', 'accessoriesSales', 'accAmount', 'salesAcc']);
             const dQoa = pickNum(rec, ['qoalaSales', 'qoala', 'vas', 'vasSales', 'qoalaAmount', 'salesQoala']);
-            const dTot = pickNum(rec, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) || (dDev + dAcc + dQoa);
+            const dTel = pickNum(rec, ['telkomselSales', 'telkomsel', 'halo', 'haloSales', 'salesTelkomsel']);
+            const dInd = pickNum(rec, ['indosatSales', 'indosat', 'isat', 'salesIndosat']);
+            const dTot = pickNum(rec, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) || (dDev + dAcc + dQoa + dTel + dInd);
             const dIph = pickNum(rec, ['qty_iphone', 'qtyIphone', 'iphoneQty', 'iPhone', 'iphone']);
             const dIpd = pickNum(rec, ['qty_ipad', 'qtyIpad', 'ipadQty', 'iPad', 'ipad']);
             const dMac = pickNum(rec, ['qty_mac', 'qtyMac', 'macQty', 'Mac', 'mac', 'macbook']);
@@ -2286,6 +2310,8 @@
             device += dDev;
             acc += dAcc;
             qoala += dQoa;
+            telkomsel += dTel;
+            indosat += dInd;
             total += dTot;
             iphone += dIph;
             ipad += dIpd;
@@ -2301,6 +2327,8 @@
         document.getElementById('valDailyDevice').innerText = formatAngka(device);
         document.getElementById('valDailyAcc').innerText = formatAngka(acc);
         document.getElementById('valDailyQoala').innerText = formatAngka(qoala);
+        document.getElementById('valDailyTelkomsel').innerText = formatAngka(telkomsel);
+        document.getElementById('valDailyIndosat').innerText = formatAngka(indosat);
 
         document.getElementById('dailyQtyIphone').innerText = iphone;
         document.getElementById('dailyQtyIpad').innerText = ipad;
@@ -2322,7 +2350,6 @@
         metaEl.innerText = `Data belum tersedia untuk periode ${formatShortDateID(startStr)} – ${formatShortDateID(endStr)}`;
       }
     }
-
     // =========================================================
     // SALES HARIAN & PERIODE TOKO (OVERVIEW TOKO)
     // =========================================================
@@ -2411,7 +2438,7 @@
 
     function extractStoreDailyRecord(payload) {
       if (!payload || typeof payload !== 'object') {
-        return { total: 0, device: 0, acc: 0, qoala: 0, iphone: 0, ipad: 0, mac: 0, watch: 0, airpods: 0 };
+        return { total: 0, device: 0, acc: 0, qoala: 0, telkomsel: 0, indosat: 0, iphone: 0, ipad: 0, mac: 0, watch: 0, airpods: 0 };
       }
 
       let explicitStore = null;
@@ -2470,21 +2497,25 @@
         Object.keys(payload).forEach(k => {
           if (payload[k] === null || typeof payload[k] !== 'object') topCopy[k] = payload[k];
         });
-        const topTot = pickNum(topCopy, ['totalSales', 'storeSales', 'deviceSales', 'accSales', 'qoalaSales', 'qty_iphone', 'qtyIphone']);
+        const topTot = pickNum(topCopy, ['totalSales', 'storeSales', 'deviceSales', 'accSales', 'qoalaSales', 'telkomselSales', 'indosatSales', 'qty_iphone', 'qtyIphone']);
         if (topTot > 0) explicitStore = topCopy;
       }
 
-      let sumDev = 0, sumAcc = 0, sumQoa = 0, sumTot = 0;
+      let sumDev = 0, sumAcc = 0, sumQoa = 0, sumTel = 0, sumInd = 0, sumTot = 0;
       let sumIph = 0, sumIpd = 0, sumMac = 0, sumWat = 0, sumAir = 0;
 
       Object.values(staffRecordsByKey).forEach(rec => {
         const dDev = pickNum(rec, ['deviceSales', 'device', 'deviceAmount', 'salesDevice']);
         const dAcc = pickNum(rec, ['accSales', 'acc', 'accessories', 'accessoriesSales', 'accAmount', 'salesAcc']);
         const dQoa = pickNum(rec, ['qoalaSales', 'qoala', 'vas', 'vasSales', 'qoalaAmount', 'salesQoala']);
-        const dTot = pickNum(rec, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) || (dDev + dAcc + dQoa);
+        const dTel = pickNum(rec, ['telkomselSales', 'telkomsel', 'halo', 'haloSales', 'salesTelkomsel']);
+        const dInd = pickNum(rec, ['indosatSales', 'indosat', 'isat', 'salesIndosat']);
+        const dTot = pickNum(rec, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) || (dDev + dAcc + dQoa + dTel + dInd);
         sumDev += dDev;
         sumAcc += dAcc;
         sumQoa += dQoa;
+        sumTel += dTel;
+        sumInd += dInd;
         sumTot += dTot;
         sumIph += pickNum(rec, ['qty_iphone', 'qtyIphone', 'iphoneQty', 'iPhone', 'iphone']);
         sumIpd += pickNum(rec, ['qty_ipad', 'qtyIpad', 'ipadQty', 'iPad', 'ipad']);
@@ -2496,6 +2527,8 @@
       const expDev = explicitStore ? pickNum(explicitStore, ['deviceSales', 'device', 'deviceAmount', 'salesDevice']) : 0;
       const expAcc = explicitStore ? pickNum(explicitStore, ['accSales', 'acc', 'accessories', 'accessoriesSales', 'accAmount', 'salesAcc']) : 0;
       const expQoa = explicitStore ? pickNum(explicitStore, ['qoalaSales', 'qoala', 'vas', 'vasSales', 'qoalaAmount', 'salesQoala']) : 0;
+      const expTel = explicitStore ? pickNum(explicitStore, ['telkomselSales', 'telkomsel', 'halo', 'haloSales', 'salesTelkomsel']) : 0;
+      const expInd = explicitStore ? pickNum(explicitStore, ['indosatSales', 'indosat', 'isat', 'salesIndosat']) : 0;
       const expTot = explicitStore ? pickNum(explicitStore, ['totalSales', 'total', 'sales', 'amount', 'totalAmount', 'penjualan', 'omzet', 'totalHarian']) : 0;
       const expIph = explicitStore ? pickNum(explicitStore, ['qty_iphone', 'qtyIphone', 'iphoneQty', 'iPhone', 'iphone']) : 0;
       const expIpd = explicitStore ? pickNum(explicitStore, ['qty_ipad', 'qtyIpad', 'ipadQty', 'iPad', 'ipad']) : 0;
@@ -2506,13 +2539,17 @@
       const device = expDev || sumDev;
       const acc = expAcc || sumAcc;
       const qoala = expQoa || sumQoa;
-      const total = expTot || sumTot || (device + acc + qoala);
+      const telkomsel = expTel || sumTel;
+      const indosat = expInd || sumInd;
+      const total = expTot || sumTot || (device + acc + qoala + telkomsel + indosat);
 
       return {
         total,
         device,
         acc,
         qoala,
+        telkomsel,
+        indosat,
         iphone: expIph || sumIph,
         ipad: expIpd || sumIpd,
         mac: expMac || sumMac,
@@ -2541,7 +2578,7 @@
       try {
         const results = await Promise.all(dateList.map(d => fetchDailyRawForDate(d)));
 
-        let total = 0, device = 0, acc = 0, qoala = 0;
+        let total = 0, device = 0, acc = 0, qoala = 0, telkomsel = 0, indosat = 0;
         let iphone = 0, ipad = 0, mac = 0, watch = 0, airpods = 0;
         let activeDaysCount = 0;
         let effectiveStartStr = startStr;
@@ -2567,11 +2604,13 @@
           }
 
           const isValidSingle = !raw || !raw.autoFallback || serverDate === effectiveStartStr;
-          const rec = isValidSingle ? extractStoreDailyRecord(raw) : { total: 0, device: 0, acc: 0, qoala: 0, iphone: 0, ipad: 0, mac: 0, watch: 0, airpods: 0 };
+          const rec = isValidSingle ? extractStoreDailyRecord(raw) : { total: 0, device: 0, acc: 0, qoala: 0, telkomsel: 0, indosat: 0, iphone: 0, ipad: 0, mac: 0, watch: 0, airpods: 0 };
           total = rec.total;
           device = rec.device;
           acc = rec.acc;
           qoala = rec.qoala;
+          telkomsel = rec.telkomsel;
+          indosat = rec.indosat;
           iphone = rec.iphone;
           ipad = rec.ipad;
           mac = rec.mac;
@@ -2591,6 +2630,8 @@
             device += rec.device;
             acc += rec.acc;
             qoala += rec.qoala;
+            telkomsel += rec.telkomsel;
+            indosat += rec.indosat;
             total += rec.total;
             iphone += rec.iphone;
             ipad += rec.ipad;
@@ -2606,6 +2647,8 @@
         document.getElementById('valStoreDailyDevice').innerText = formatAngka(device);
         document.getElementById('valStoreDailyAcc').innerText = formatAngka(acc);
         document.getElementById('valStoreDailyQoala').innerText = formatAngka(qoala);
+        document.getElementById('valStoreDailyTelkomsel').innerText = formatAngka(telkomsel);
+        document.getElementById('valStoreDailyIndosat').innerText = formatAngka(indosat);
 
         document.getElementById('storeDailyQtyIphone').innerText = iphone;
         document.getElementById('storeDailyQtyIpad').innerText = ipad;
@@ -2627,7 +2670,6 @@
         metaEl.innerText = `Data belum tersedia untuk periode ${formatShortDateID(startStr)} – ${formatShortDateID(endStr)}`;
       }
     }
-
     // =========================================================
     // 2. CEK STOK (SOH)
     // =========================================================
