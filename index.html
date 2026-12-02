@@ -1711,9 +1711,38 @@
       const totalPoint = pickNum(stRaw, ['point', 'totalPoint', 'points', 'poin', 'totalPoin']);
       const pct = pickNum(stRaw, ['achieved', 'pct', 'achievement', 'pencapaian']);
 
-      const timegone = pickNum(stRaw, ['timegone', 'timeGone', 'time_gone', 'tg']);
+      function pickRawVal(obj, keys) {
+        if (!obj || typeof obj !== 'object') return null;
+        for (const k of keys) {
+          if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
+        }
+        return null;
+      }
+
+      function normalizeIsoDateVal(val) {
+        if (!val) return '';
+        const s = String(val).trim();
+        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+        const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+        return '';
+      }
+
+      const rawTimegone = pickRawVal(stRaw, ['timegone', 'timeGone', 'time_gone', 'tg']);
+      const timegone = parseNum(rawTimegone);
+      const timegoneHasPctSign = typeof rawTimegone === 'string' && rawTimegone.includes('%');
+
       const estSales = pickNum(stRaw, ['estimasi', 'estSales', 'estimasiSales', 'projectedSales', 'projection', 'runRate']);
-      const estPct = pickNum(stRaw, ['estPct', 'estimasiPct', 'projectedPct', 'estAchieved']);
+
+      const rawEstPct = pickRawVal(stRaw, ['estPct', 'estimasiPct', 'projectedPct', 'estAchieved']);
+      const estPct = parseNum(rawEstPct);
+      const estPctHasPctSign = typeof rawEstPct === 'string' && rawEstPct.includes('%');
+
+      const asOfDate = normalizeIsoDateVal(
+        pickRawVal(stRaw, ['date', 'activeDate', 'latestDate', 'spwDate', 'lastDate', 'updatedAt', 'asOf', 'tanggal']) ||
+        pickRawVal(root, ['date', 'activeDate', 'latestDate', 'spwDate', 'lastDate', 'updatedAt', 'asOf', 'tanggal'])
+      );
+      if (asOfDate) window.latestSpwDateStr = asOfDate;
 
       const deviceTarget = pickNum(stRaw, ['deviceTarget', 'targetDevice']);
       const deviceSales = pickNum(stRaw, ['deviceSales', 'salesDevice', 'device']) || Math.max(0, totalSales - sumStaffAcc - sumStaffVas);
@@ -1731,8 +1760,11 @@
           totalPoint,
           pct,
           timegone,
+          timegoneHasPctSign,
           estSales,
           estPct,
+          estPctHasPctSign,
+          asOfDate,
           deviceSales,
           deviceTarget,
           accSales,
@@ -1837,47 +1869,8 @@
       const _sisaEl = document.getElementById('valStoreSisa');
       if (_sisaEl) _sisaEl.innerText = formatAngka(Math.max(0, target - sales));
 
-      // Hitung Timegone & Estimasi Pencapaian Toko
-      const now = new Date();
-      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-      const daysElapsed = Math.max(1, now.getDate());
-
-      let timegonePct = parseNum(st.timegone);
-      if (timegonePct > 0 && timegonePct <= 1) {
-        timegonePct = timegonePct * 100;
-      } else if (timegonePct <= 0) {
-        timegonePct = (daysElapsed / daysInMonth) * 100;
-      }
-      timegonePct = Math.min(100, Math.max(0, timegonePct));
-      const tgDisplay = (Math.round(timegonePct * 10) / 10).toString().replace(/\.0$/, '') + '%';
-
-      let estSales = parseNum(st.estSales);
-      if (estSales <= 0) {
-        estSales = timegonePct > 0 ? (sales / (timegonePct / 100)) : sales;
-      }
-
-      let estPct = parseNum(st.estPct);
-      if (estPct > 0 && estPct <= 1) {
-        estPct = estPct * 100;
-      } else if (estPct <= 0) {
-        estPct = target > 0 ? (estSales / target) * 100 : 0;
-      }
-      const estPctRounded = Math.round(estPct);
-
-      const elTimegone = document.getElementById('valStoreTimegone');
-      const elDaysInfo = document.getElementById('valStoreDaysInfo');
-      const elBarTg = document.getElementById('barStoreTimegone');
-      if (elTimegone) elTimegone.innerText = tgDisplay;
-      if (elDaysInfo) elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth}`;
-      if (elBarTg) elBarTg.style.width = Math.min(100, timegonePct) + '%';
-
-      const elEstSales = document.getElementById('valStoreEstSales');
-      const elEstPct = document.getElementById('valStoreEstPct');
-      if (elEstSales) elEstSales.innerText = formatAngka(estSales);
-      if (elEstPct) {
-        elEstPct.innerText = estPctRounded + '%';
-        elEstPct.className = 'mini-pill ' + (estPctRounded >= 100 ? 'mini-pill-green' : (estPctRounded >= 80 ? 'mini-pill-blue' : 'mini-pill-amber'));
-      }
+      // Hitung Timegone & Estimasi Pencapaian Toko (sinkron dengan tanggal SPW terakhir)
+      updateStoreTimegoneAndEstimation();
 
       const devS = parseNum(st.deviceSales), devT = parseNum(st.deviceTarget);
       document.getElementById('valStoreDeviceSales').innerText = formatAngka(devS);
@@ -1923,6 +1916,88 @@
             </tr>
           `;
         }).join('');
+      }
+    }
+
+    function updateStoreTimegoneAndEstimation() {
+      if (!dashboardData || !dashboardData.store) return;
+      const st = dashboardData.store;
+      const sales = parseNum(st.totalSales);
+      const target = parseNum(st.totalTarget);
+
+      // Gunakan tanggal SPW terakhir dari server jika tersedia, fallback ke tanggal lokal
+      const todayStr = getTodayLocalStr();
+      const refDateStr = (window.latestSpwDateStr && /^\d{4}-\d{2}-\d{2}$/.test(window.latestSpwDateStr))
+        ? window.latestSpwDateStr
+        : ((st.asOfDate && /^\d{4}-\d{2}-\d{2}$/.test(st.asOfDate)) ? st.asOfDate : todayStr);
+
+      const [refY, refM, refD] = refDateStr.split('-').map(Number);
+      const daysInMonth = new Date(refY, refM, 0).getDate();
+      const daysElapsed = Math.min(daysInMonth, Math.max(1, refD));
+      const calendarTgPct = (daysElapsed / daysInMonth) * 100;
+
+      // Parsing Timegone aman dari jebakan 1% vs 100%
+      let timegonePct = parseNum(st.timegone);
+      const hasCustomTimegone = timegonePct > 0;
+      if (hasCustomTimegone) {
+        if (!st.timegoneHasPctSign) {
+          if (timegonePct > 0 && timegonePct < 1) {
+            timegonePct = timegonePct * 100;
+          } else if (timegonePct === 1 && daysElapsed === daysInMonth) {
+            timegonePct = 100;
+          }
+        }
+      } else {
+        timegonePct = calendarTgPct;
+      }
+      timegonePct = Math.min(100, Math.max(0, timegonePct));
+      const tgDisplay = (Math.round(timegonePct * 10) / 10).toString().replace(/\.0$/, '') + '%';
+
+      // Hitung Estimasi Sales
+      let estSales = parseNum(st.estSales);
+      if (estSales <= 0) {
+        estSales = timegonePct > 0 ? (sales / (timegonePct / 100)) : sales;
+      }
+
+      // Parsing Estimasi % aman dari jebakan 1% vs 100%
+      let estPct = parseNum(st.estPct);
+      if (estPct > 0) {
+        if (!st.estPctHasPctSign) {
+          if (estPct > 0 && estPct < 1) {
+            estPct = estPct * 100;
+          } else if (estPct === 1 && target > 0 && estSales >= target * 0.9) {
+            estPct = 100;
+          }
+        }
+      } else {
+        estPct = target > 0 ? (estSales / target) * 100 : 0;
+      }
+      const estPctRounded = Math.round(estPct);
+
+      // Update UI & Label Hari secara konsisten
+      const elTimegone = document.getElementById('valStoreTimegone');
+      const elDaysInfo = document.getElementById('valStoreDaysInfo');
+      const elBarTg = document.getElementById('barStoreTimegone');
+      if (elTimegone) elTimegone.innerText = tgDisplay;
+      if (elBarTg) elBarTg.style.width = Math.min(100, timegonePct) + '%';
+
+      if (elDaysInfo) {
+        const isWeightedSheet = hasCustomTimegone && Math.abs(timegonePct - calendarTgPct) > 0.5;
+        if (isWeightedSheet) {
+          elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth} • Bobot Sheet`;
+        } else if (refDateStr !== todayStr) {
+          elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth} (${formatShortDateID(refDateStr)})`;
+        } else {
+          elDaysInfo.innerText = `Hari ${daysElapsed}/${daysInMonth}`;
+        }
+      }
+
+      const elEstSales = document.getElementById('valStoreEstSales');
+      const elEstPct = document.getElementById('valStoreEstPct');
+      if (elEstSales) elEstSales.innerText = formatAngka(estSales);
+      if (elEstPct) {
+        elEstPct.innerText = estPctRounded + '%';
+        elEstPct.className = 'mini-pill ' + (estPctRounded >= 100 ? 'mini-pill-green' : (estPctRounded >= 80 ? 'mini-pill-blue' : 'mini-pill-amber'));
       }
     }
 
@@ -2485,6 +2560,10 @@
             effectiveEndStr = serverDate;
             dailySalesCache[serverDate] = raw;
             updateStoreDailyPresetButtons();
+          }
+          if (isInitialLoad && serverDate && /^\d{4}-\d{2}-\d{2}$/.test(serverDate)) {
+            window.latestSpwDateStr = serverDate;
+            updateStoreTimegoneAndEstimation();
           }
 
           const isValidSingle = !raw || !raw.autoFallback || serverDate === effectiveStartStr;
@@ -4411,6 +4490,7 @@
           statusEl.style.color = 'var(--accent-green)';
           statusEl.innerText = '' + (result.message || 'Sinkronisasi data berhasil!');
           dashboardData = null;
+          window.latestSpwDateStr = '';
           sohList = [];
           Object.keys(dailySalesCache).forEach(k => delete dailySalesCache[k]);
           Object.keys(closingReportCache).forEach(k => delete closingReportCache[k]);
