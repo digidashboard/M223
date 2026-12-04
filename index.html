@@ -49,7 +49,7 @@
 
     .btn-outline { width: 100%; background: transparent; color: var(--primary); padding: 12px; border: 1px solid var(--primary); border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 12px; transition: 0.2s; }
     .btn-outline:hover { background: var(--primary-soft); }
-    #status, #adminTargetStatus { margin-top: 14px; text-align: center; font-weight: 500; color: var(--accent-green); font-size: 13px; }
+    #status, #adminTargetStatus { margin-top: 14px; text-align: center; font-weight: 500; color: var(--accent-green); font-size: 13px; line-height: 1.5; word-break: break-word; }
 
     .dropdown-container { text-align: center; margin-bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
     select, input[type="text"].search-box { padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); font-size: 14px; font-weight: 500; color: var(--text-main); background: var(--card-bg); width: 100%; outline: none; transition: 0.2s; }
@@ -4814,16 +4814,70 @@
     // =========================================================
     // 9. ADMIN PANEL: PARSER EXCEL (SPW, MSR, STOCK) & TARGET/BONUS
     // =========================================================
-    function readExcelFile(file) {
+    function splitDelimitedLine(line, delimiter) {
+      const cells = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === delimiter && !inQuotes) {
+          cells.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    }
+
+    function normalizeDelimitedRows(rows2D) {
+      if (!Array.isArray(rows2D) || rows2D.length === 0) return rows2D;
+      const sample = rows2D.slice(0, 30).filter(r => Array.isArray(r) && r.some(c => String(c || '').trim() !== ''));
+      if (sample.length === 0) return rows2D;
+
+      const singleColRows = sample.filter(r => r.filter(c => String(c || '').trim() !== '').length === 1);
+      if (singleColRows.length >= Math.ceil(sample.length * 0.7)) {
+        const joinedSample = singleColRows.map(r => String(r.find(c => String(c || '').trim() !== '') || '')).join('\n');
+        const semiCount = (joinedSample.match(/;/g) || []).length;
+        const tabCount = (joinedSample.match(/\t/g) || []).length;
+        const delim = semiCount >= sample.length ? ';' : (tabCount >= sample.length ? '\t' : '');
+        if (delim) {
+          return rows2D.map(r => {
+            const nonEmpty = (r || []).filter(c => String(c || '').trim() !== '');
+            if (nonEmpty.length === 1 && String(nonEmpty[0]).includes(delim)) {
+              return splitDelimitedLine(String(nonEmpty[0]), delim);
+            }
+            return r;
+          });
+        }
+      }
+      return rows2D;
+    }
+
+    function readExcelSheets(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = e => {
           try {
             const data = new Uint8Array(e.target.result);
             const wb = XLSX.read(data, { type: 'array', cellDates: true });
-            const firstSheet = wb.Sheets[wb.SheetNames[0]];
-            const rows2D = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-            resolve(rows2D);
+            const sheets = (wb.SheetNames || []).map(sheetName => {
+              const ws = wb.Sheets[sheetName];
+              const rawRows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              return {
+                sheetName,
+                rows2D: normalizeDelimitedRows(rawRows)
+              };
+            }).filter(s => Array.isArray(s.rows2D) && s.rows2D.length > 0);
+            resolve(sheets);
           } catch (err) {
             reject(err);
           }
@@ -4835,27 +4889,40 @@
 
     function parseExcelDateToIso(val, fallbackIso) {
       if (val instanceof Date && !isNaN(val.getTime())) {
-        // Koreksi offset timezone ringan untuk tanggal Excel
         const adj = new Date(val.getTime() + 12 * 3600 * 1000);
         return `${adj.getUTCFullYear()}-${String(adj.getUTCMonth() + 1).padStart(2, '0')}-${String(adj.getUTCDate()).padStart(2, '0')}`;
       }
-      if (typeof val === 'number' && val > 20000 && val < 80000) {
-        const utcDays = Math.floor(val - 25569);
-        const dt = new Date(utcDays * 86400 * 1000);
-        return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+      if (typeof val === 'number') {
+        const intVal = Math.floor(val);
+        // Format integer YYYYMMDD (contoh SAP: 20261204)
+        if (intVal >= 20000101 && intVal <= 20991231) {
+          const s8 = String(intVal);
+          return `${s8.slice(0, 4)}-${s8.slice(4, 6)}-${s8.slice(6, 8)}`;
+        }
+        // Serial date Excel
+        if (val > 20000 && val < 80000) {
+          const utcDays = Math.floor(val - 25569);
+          const dt = new Date(utcDays * 86400 * 1000);
+          return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+        }
       }
       const s = String(val || '').trim();
       if (!s) return fallbackIso;
 
-      // YYYY-MM-DD atau YYYY/MM/DD
+      // String YYYYMMDD (contoh: "20261204")
+      if (/^20\d{6}$/.test(s)) {
+        return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+      }
+
+      // YYYY-MM-DD atau YYYY/MM/DD (dengan atau tanpa jam)
       let m = s.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})/);
       if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
 
-      // DD/MM/YYYY atau DD-MM-YYYY atau DD.MM.YYYY
+      // DD/MM/YYYY atau DD-MM-YYYY atau DD.MM.YYYY (dengan atau tanpa jam)
       m = s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})/);
       if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
 
-      // DD-MMM-YYYY atau DD MMM YY (e.g. 04-Dec-2026)
+      // DD-MMM-YYYY atau DD MMM YY (contoh: 04-Dec-2026)
       const monthNames = {
         jan: '01', feb: '02', mar: '03', apr: '04', mei: '05', may: '05',
         jun: '06', jul: '07', agu: '08', aug: '08', sep: '09', okt: '10',
@@ -4906,22 +4973,53 @@
     function findHeaderRowIndex(rows2D, keywordGroups) {
       let bestIdx = 0;
       let bestScore = -1;
-      const scanLimit = Math.min(20, rows2D.length);
+      const scanLimit = Math.min(60, rows2D.length);
       for (let r = 0; r < scanLimit; r++) {
         const row = rows2D[r] || [];
-        const cells = row.map(c => String(c || '').toLowerCase().trim());
+        const cells = row.map(c => String(c || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').trim());
+        const compactCells = row.map(c => String(c || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
         let score = 0;
         keywordGroups.forEach(group => {
-          if (cells.some(c => group.some(kw => c === kw || c.includes(kw)))) {
-            score++;
-          }
+          const matched = group.some(kw => {
+            const normKw = kw.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (!normKw) return false;
+            return compactCells.some((cc, idx) => {
+              if (!cc) return false;
+              if (cc === normKw) return true;
+              if (normKw.length >= 4 && cc.includes(normKw)) return true;
+              return cells[idx].split(/\s+/).includes(kw.toLowerCase());
+            });
+          });
+          if (matched) score++;
         });
         if (score > bestScore) {
           bestScore = score;
           bestIdx = r;
         }
       }
-      return bestIdx;
+      return { headerIdx: bestIdx, score: bestScore };
+    }
+
+    function pickBestSheet(sheets, keywordGroups) {
+      if (!Array.isArray(sheets) || sheets.length === 0) {
+        return { sheetName: '', rows2D: [], headerIdx: 0, score: 0 };
+      }
+      let best = null;
+      sheets.forEach(sh => {
+        const res = findHeaderRowIndex(sh.rows2D, keywordGroups);
+        const dataRowsCount = Math.max(0, sh.rows2D.length - res.headerIdx - 1);
+        const rankScore = res.score * 100000 + dataRowsCount;
+        if (!best || rankScore > best.rankScore) {
+          best = {
+            sheetName: sh.sheetName,
+            rows2D: sh.rows2D,
+            headerIdx: res.headerIdx,
+            score: res.score,
+            rankScore
+          };
+        }
+      });
+      return best;
     }
 
     function mapColumnIndices(headerRow, spec) {
@@ -4930,13 +5028,13 @@
       Object.keys(spec).forEach(field => {
         const candidates = spec[field].map(k => k.toLowerCase().replace(/[^a-z0-9]/g, ''));
         let found = -1;
-        // Prioritas exact match dulu, lalu substring match
         for (const cand of candidates) {
           const idx = normHeaders.findIndex(h => h === cand);
           if (idx !== -1) { found = idx; break; }
         }
         if (found === -1) {
           for (const cand of candidates) {
+            if (cand.length < 3) continue;
             const idx = normHeaders.findIndex(h => h.includes(cand));
             if (idx !== -1) { found = idx; break; }
           }
@@ -4946,31 +5044,45 @@
       return result;
     }
 
-    function parseMsrSheet(rows2D) {
-      const hIdx = findHeaderRowIndex(rows2D, [
-        ['article', 'material', 'sku', 'item code', 'kode'],
-        ['description', 'material description', 'article description', 'nama', 'product'],
-        ['category', 'lob', 'merchandise', 'division', 'group']
+    function parseMsrSheet(sheets) {
+      const picked = pickBestSheet(sheets, [
+        ['article', 'material', 'sku', 'item code', 'plu', 'upc', 'barcode', 'kode'],
+        ['description', 'material description', 'article description', 'product name', 'nama', 'product', 'item'],
+        ['category', 'lob', 'sub lob', 'merchandise', 'division', 'brand', 'group', 'kategori']
       ]);
-      const cols = mapColumnIndices(rows2D[hIdx] || [], {
-        sku: ['article', 'material', 'sku', 'itemcode', 'kodebarang', 'kode'],
-        desc: ['articledescription', 'materialdescription', 'description', 'productname', 'namabarang', 'nama', 'product'],
-        cat: ['lob', 'category', 'merchandisecategory', 'division', 'group', 'kategori', 'sublob'],
-        point: ['point', 'poin', 'points']
+      const rows2D = picked.rows2D;
+      const hIdx = picked.headerIdx;
+      const headerRow = rows2D[hIdx] || [];
+      const cols = mapColumnIndices(headerRow, {
+        sku: ['article', 'articleno', 'articlecode', 'articlenumber', 'material', 'materialno', 'materialnumber', 'sku', 'skucode', 'itemcode', 'itemno', 'plu', 'upc', 'barcode', 'kodebarang', 'kode'],
+        desc: ['articledescription', 'materialdescription', 'description', 'itemdescription', 'productname', 'productdescription', 'namabarang', 'namaproduk', 'nama', 'product', 'itemname', 'item'],
+        cat: ['lob', 'lineofbusiness', 'sublob', 'category', 'merchandisecategory', 'merchcategory', 'matlgroup', 'materialgroup', 'division', 'brand', 'group', 'kategori', 'jenis'],
+        point: ['point', 'poin', 'points', 'totalpoint', 'rewardpoint']
       });
 
       const bySku = {};
       let count = 0;
-      for (let r = hIdx + 1; r < rows2D.length; r++) {
+      const startRow = picked.score > 0 ? hIdx + 1 : 0;
+
+      for (let r = startRow; r < rows2D.length; r++) {
         const row = rows2D[r];
         if (!row || row.length === 0) continue;
-        const rawSku = cols.sku >= 0 ? String(row[cols.sku] || '').trim() : '';
-        const desc = cols.desc >= 0 ? String(row[cols.desc] || '').trim() : '';
+        let rawSku = cols.sku >= 0 ? String(row[cols.sku] || '').trim() : '';
+        let desc = cols.desc >= 0 ? String(row[cols.desc] || '').trim() : '';
         const cat = cols.cat >= 0 ? String(row[cols.cat] || '').trim() : '';
         const pt = cols.point >= 0 ? parseNum(row[cols.point]) : 0;
 
+        // Fallback jika header MSR tidak standar: cari sel kode SKU & nama produk di baris
+        if (!rawSku && !desc) {
+          const nonEmpty = row.map(c => String(c || '').trim()).filter(Boolean);
+          if (nonEmpty.length >= 2 && /^[A-Z0-9\-\/]{5,20}$/i.test(nonEmpty[0]) && /[a-zA-Z]{3,}/.test(nonEmpty[1])) {
+            rawSku = nonEmpty[0];
+            desc = nonEmpty[1];
+          }
+        }
+
         if (!rawSku && !desc) continue;
-        if (/^(total|grand total)/i.test(rawSku) || /^(total|grand total)/i.test(desc)) continue;
+        if (/^(total|grand total|article|material|sku)/i.test(rawSku) || /^(total|grand total|description)/i.test(desc)) continue;
 
         const key = normalizeSkuKey(rawSku);
         if (key) {
@@ -4978,20 +5090,22 @@
           count++;
         }
       }
-      return { bySku, count };
+      return { bySku, count, sheetName: picked.sheetName };
     }
 
-    function parseStockSheet(rows2D, msrBySku) {
-      const hIdx = findHeaderRowIndex(rows2D, [
-        ['article', 'material', 'sku', 'item code', 'kode'],
-        ['description', 'material description', 'article description', 'nama', 'product'],
-        ['qty', 'stock', 'soh', 'unrestricted', 'available', 'balance', 'stok']
+    function parseStockSheet(sheets, msrBySku) {
+      const picked = pickBestSheet(sheets, [
+        ['article', 'material', 'sku', 'item code', 'plu', 'kode'],
+        ['description', 'material description', 'article description', 'product name', 'nama', 'product'],
+        ['qty', 'stock', 'soh', 'unrestricted', 'available', 'balance', 'stok', 'on hand']
       ]);
+      const rows2D = picked.rows2D;
+      const hIdx = picked.headerIdx;
       const cols = mapColumnIndices(rows2D[hIdx] || [], {
-        sku: ['article', 'material', 'sku', 'itemcode', 'kodebarang', 'kode'],
-        desc: ['articledescription', 'materialdescription', 'description', 'productname', 'namabarang', 'nama', 'product'],
-        cat: ['lob', 'category', 'merchandisecategory', 'division', 'group', 'kategori'],
-        qty: ['unrestricted', 'soh', 'stock', 'qty', 'available', 'balance', 'stok', 'quantity', 'valuatedstock']
+        sku: ['article', 'articleno', 'articlecode', 'material', 'materialno', 'sku', 'itemcode', 'plu', 'upc', 'kodebarang', 'kode'],
+        desc: ['articledescription', 'materialdescription', 'description', 'itemdescription', 'productname', 'namabarang', 'nama', 'product'],
+        cat: ['lob', 'sublob', 'category', 'merchandisecategory', 'matlgroup', 'materialgroup', 'division', 'brand', 'group', 'kategori'],
+        qty: ['unrestricted', 'soh', 'stockonhand', 'onhand', 'stock', 'qty', 'available', 'balance', 'stok', 'quantity', 'valuatedstock', 'endingstock']
       });
 
       const aggMap = new Map();
@@ -5029,27 +5143,32 @@
       return Array.from(aggMap.values()).filter(it => it.qty > 0);
     }
 
-    function parseSpwSheet(rows2D, msrBySku) {
-      const hIdx = findHeaderRowIndex(rows2D, [
-        ['date', 'posting date', 'doc date', 'tanggal', 'trans date'],
-        ['salesperson', 'sales person', 'staff', 'nama', 'cashier', 'pic', 'employee'],
-        ['sales', 'net sales', 'amount', 'net value', 'total', 'penjualan', 'gross']
+    function parseSpwSheet(sheets, msrBySku) {
+      const picked = pickBestSheet(sheets, [
+        ['date', 'posting date', 'doc date', 'billing date', 'trans date', 'tanggal', 'tgl'],
+        ['salesperson', 'sales person', 'sales employee', 'salesman', 'staff', 'nama', 'cashier', 'pic', 'employee', 'spg', 'spb'],
+        ['article', 'material', 'sku', 'description', 'product', 'nama barang'],
+        ['sales', 'net sales', 'amount', 'net value', 'total', 'penjualan', 'gross', 'omzet', 'qty', 'quantity']
       ]);
-      const cols = mapColumnIndices(rows2D[hIdx] || [], {
-        date: ['postingdate', 'docdate', 'transdate', 'transactiondate', 'date', 'tanggal', 'tgl'],
-        staff: ['salesperson', 'salespersonname', 'staffname', 'staff', 'namastaff', 'nama', 'cashier', 'pic', 'employee'],
-        sku: ['article', 'material', 'sku', 'itemcode', 'kodebarang', 'kode'],
-        desc: ['articledescription', 'materialdescription', 'description', 'productname', 'namabarang', 'product', 'item'],
-        cat: ['lob', 'category', 'merchandisecategory', 'division', 'group', 'kategori'],
-        qty: ['salesqty', 'quantity', 'qty', 'unit', 'units', 'pcs'],
-        sales: ['netsales', 'netvalue', 'salesamount', 'amount', 'totalsales', 'total', 'penjualan', 'grosssales', 'omzet'],
-        point: ['point', 'poin', 'points', 'totalpoint']
+      const rows2D = picked.rows2D;
+      const hIdx = picked.headerIdx;
+      const headerRow = rows2D[hIdx] || [];
+      const cols = mapColumnIndices(headerRow, {
+        date: ['postingdate', 'docdate', 'documentdate', 'billingdate', 'billdate', 'transdate', 'transactiondate', 'trxdate', 'salesdate', 'date', 'tanggal', 'tgl', 'createdon', 'receiptdate'],
+        staff: ['salesperson', 'salespersonname', 'salesemployee', 'salesemp', 'salesman', 'salesrep', 'staffname', 'staff', 'namastaff', 'nama', 'employee', 'employeename', 'empname', 'cashier', 'kasir', 'pic', 'consultant', 'champion', 'spg', 'spb', 'promoter', 'advisor'],
+        sku: ['article', 'articleno', 'articlecode', 'articlenumber', 'material', 'materialno', 'materialnumber', 'sku', 'skucode', 'itemcode', 'itemno', 'plu', 'upc', 'barcode', 'kodebarang', 'kode'],
+        desc: ['articledescription', 'materialdescription', 'description', 'itemdescription', 'productname', 'productdescription', 'namabarang', 'namaproduk', 'product', 'itemname', 'item'],
+        cat: ['lob', 'lineofbusiness', 'sublob', 'category', 'merchandisecategory', 'merchcategory', 'matlgroup', 'materialgroup', 'division', 'brand', 'group', 'kategori', 'jenis'],
+        qty: ['salesqty', 'billingqty', 'billedqty', 'billedquantity', 'soldqty', 'netqty', 'quantity', 'qty', 'unit', 'units', 'pcs', 'jumlah'],
+        sales: ['netsales', 'netvalue', 'netamount', 'salesamount', 'grosssales', 'grossvalue', 'totalsales', 'totalamount', 'amount', 'value', 'revenue', 'subtotal', 'total', 'penjualan', 'omzet', 'harga', 'dpp', 'retailvalue', 'salesidr', 'salesrp'],
+        point: ['point', 'poin', 'points', 'totalpoint', 'totalpoin', 'rewardpoint']
       });
 
-      const excludeStaff = new Set(['mapemall', 'digimap.co.id', 'online', 'store', 'toko', 'total', 'grand total', '']);
+      const excludeStaff = new Set(['mapemall', 'digimap.co.id', 'online', 'store', 'toko', 'total', 'grand total', 'subtotal', '']);
       const fallbackIso = getTodayLocalStr();
       const byDate = {};
       let txCount = 0;
+      let lastGroupStaff = '';
 
       for (let r = hIdx + 1; r < rows2D.length; r++) {
         const row = rows2D[r];
@@ -5063,19 +5182,36 @@
         const sales = cols.sales >= 0 ? parseNum(row[cols.sales]) : 0;
         let point = cols.point >= 0 ? parseNum(row[cols.point]) : 0;
 
-        if (!rawStaff && !desc && sales === 0) continue;
-        if (/^(total|grand total|result)/i.test(rawStaff) || /^(total|grand total|result)/i.test(desc)) continue;
-        if (excludeStaff.has(rawStaff.toLowerCase())) continue;
+        if (/^(total|grand total|subtotal|result)/i.test(rawStaff) || /^(total|grand total|subtotal|result)/i.test(desc) || /^(total|grand total|subtotal|result)/i.test(rawSku)) {
+          lastGroupStaff = '';
+          continue;
+        }
 
-        const dateStr = cols.date >= 0 ? parseExcelDateToIso(row[cols.date], fallbackIso) : fallbackIso;
+        // Cocokkan SKU dengan master MSR terlebih dahulu sebelum validasi baris
         const normSku = normalizeSkuKey(rawSku);
         const msrHit = normSku && msrBySku ? msrBySku[normSku] : null;
         if (!desc && msrHit?.description) desc = msrHit.description;
         if (!cat && msrHit?.category) cat = msrHit.category;
         if (point === 0 && msrHit?.point) point = msrHit.point * qty;
 
+        const hasProductOrSku = Boolean(desc || rawSku);
+        const hasNumericActivity = (sales !== 0 || (cols.qty >= 0 && qty !== 0) || point !== 0);
+
+        // Tangani header grup SAP (baris nama staf tanpa item)
+        if (rawStaff && !hasProductOrSku && !hasNumericActivity) {
+          if (!excludeStaff.has(rawStaff.toLowerCase())) {
+            lastGroupStaff = rawStaff;
+          }
+          continue;
+        }
+
+        if (!rawStaff && !hasProductOrSku && !hasNumericActivity) continue;
+        if (rawStaff && excludeStaff.has(rawStaff.toLowerCase())) continue;
+
+        if (rawStaff) lastGroupStaff = rawStaff;
+        const staffName = rawStaff || lastGroupStaff || 'Staf Toko';
+        const dateStr = cols.date >= 0 ? parseExcelDateToIso(row[cols.date], fallbackIso) : fallbackIso;
         const cls = classifyRetailItem(cat, desc);
-        const staffName = rawStaff || 'Staf Toko';
 
         if (!byDate[dateStr]) {
           byDate[dateStr] = {
@@ -5149,7 +5285,8 @@
         txCount++;
       }
 
-      return { byDate, txCount };
+      const detectedHeaders = headerRow.map(h => String(h || '').trim()).filter(Boolean).slice(0, 10).join(', ');
+      return { byDate, txCount, sheetName: picked.sheetName, detectedHeaders };
     }
 
     async function recalculateDashboardFromFirestore(preferredMonthStr) {
@@ -5389,8 +5526,8 @@
         let msrBySku = (msrSnap.exists() && msrSnap.data()?.bySku) ? { ...msrSnap.data().bySku } : {};
 
         if (fMsr) {
-          const rowsMsr = await readExcelFile(fMsr);
-          const parsedMsr = parseMsrSheet(rowsMsr);
+          const sheetsMsr = await readExcelSheets(fMsr);
+          const parsedMsr = parseMsrSheet(sheetsMsr);
           msrBySku = { ...msrBySku, ...parsedMsr.bySku };
           await setDoc(doc(db, 'settings', 'msr_master'), {
             bySku: msrBySku,
@@ -5402,8 +5539,8 @@
         // 2. Proses Stock Position (SOH)
         if (fStock) {
           statusEl.innerText = 'Menyimpan data Stock Position...';
-          const rowsStock = await readExcelFile(fStock);
-          const stockItems = parseStockSheet(rowsStock, msrBySku);
+          const sheetsStock = await readExcelSheets(fStock);
+          const stockItems = parseStockSheet(sheetsStock, msrBySku);
           await setDoc(doc(db, 'soh', 'current'), {
             items: stockItems,
             updatedAt: Date.now()
@@ -5421,12 +5558,13 @@
         let detectedMonth = '';
         if (fSpw) {
           statusEl.innerText = 'Menyimpan data penjualan SPW...';
-          const rowsSpw = await readExcelFile(fSpw);
-          const parsedSpw = parseSpwSheet(rowsSpw, msrBySku);
+          const sheetsSpw = await readExcelSheets(fSpw);
+          const parsedSpw = parseSpwSheet(sheetsSpw, msrBySku);
           const dateKeys = Object.keys(parsedSpw.byDate).sort();
 
           if (dateKeys.length === 0) {
-            throw new Error('Tidak ada baris transaksi valid yang ditemukan di file SPW.');
+            const infoKolom = parsedSpw.detectedHeaders ? ` (Sheet: "${parsedSpw.sheetName}", Kolom terbaca: ${parsedSpw.detectedHeaders})` : '';
+            throw new Error('Tidak ada baris transaksi valid yang ditemukan di file SPW' + infoKolom);
           }
 
           await Promise.all(dateKeys.map(dateKey => {
