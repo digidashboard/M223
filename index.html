@@ -1264,8 +1264,8 @@
     <div id="loadingDash" class="loading-text">Menyiapkan dashboard Anda...</div>
 
     <div id="dashModeBar" class="subview-tabs" style="margin-bottom:14px;">
-      <button type="button" id="btnDashModeOverview" class="subview-tab-btn active" onclick="switchDashboardMode('overview')">Overview Bulan Ini</button>
-      <button type="button" id="btnDashModeLfl" class="subview-tab-btn" onclick="switchDashboardMode('lfl')">Compare LFL (YoY)</button>
+      <button type="button" id="btnDashModeOverview" class="subview-tab-btn active" onclick="switchDashboardMode('overview')">Bulan Ini</button>
+      <button type="button" id="btnDashModeLfl" class="subview-tab-btn" onclick="switchDashboardMode('lfl')">Compare LFL</button>
     </div>
     
     <div id="storeView" style="display:none;">
@@ -1522,8 +1522,8 @@
     <div id="lflView" style="display:none;">
       <div class="app-head">
         <div>
-          <div class="app-head-sub">Year-over-Year Analysis</div>
-          <div class="app-head-title">Compare LFL</div>
+          <div class="app-head-sub"></div>
+          <div class="app-head-title">YoY Analysis</div>
         </div>
         <button type="button" class="btn-add-link" onclick="switchTab('upload')">+ Upload LFL</button>
       </div>
@@ -1548,8 +1548,8 @@
           <select id="lflTyYearSelect" onchange="onLflFilterManualChange()"></select>
         </div>
         <div class="lfl-mode-row">
-          <button type="button" id="btnLflModeMtd" class="lfl-mode-btn active" onclick="setLflPeriodMode('mtd')">MTD (Tgl 1 – Aktif)</button>
-          <button type="button" id="btnLflModeFull" class="lfl-mode-btn" onclick="setLflPeriodMode('full')">Full Bulan (1 – 31)</button>
+          <button type="button" id="btnLflModeMtd" class="lfl-mode-btn active" onclick="setLflPeriodMode('mtd')">MTD</button>
+          <button type="button" id="btnLflModeFull" class="lfl-mode-btn" onclick="setLflPeriodMode('full')">Full Month</button>
         </div>
         <div id="lflPeriodMeta" style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">Memuat perbandingan LFL...</div>
       </div>
@@ -1588,21 +1588,21 @@
           <div class="lfl-kpi-sub"><span>LY: <b id="lflLyTrx">0</b></span><span id="lflTrxDiff">0</span></div>
         </div>
         <div class="mini-tile">
-          <div class="mini-top-row"><span class="mini-title">ATV (Rata-rata)</span><span class="mini-pill mini-pill-blue" id="lflAtvPct">0%</span></div>
+          <div class="mini-top-row"><span class="mini-title">ATV</span><span class="mini-pill mini-pill-blue" id="lflAtvPct">0%</span></div>
           <div class="mini-value">Rp <span id="lflTyAtv">0</span></div>
           <div class="lfl-kpi-sub"><span>LY: <b id="lflLyAtv">0</b></span></div>
         </div>
         <div class="mini-tile">
-          <div class="mini-top-row"><span class="mini-title">UPT (Unit/Trx)</span><span class="mini-pill mini-pill-blue" id="lflUptPct">0%</span></div>
+          <div class="mini-top-row"><span class="mini-title">UPT</span><span class="mini-pill mini-pill-blue" id="lflUptPct">0%</span></div>
           <div class="mini-value" id="lflTyUpt">0</div>
           <div class="lfl-kpi-sub"><span>LY: <b id="lflLyUpt">0</b></span></div>
         </div>
       </div>
 
-      <div class="section-title">Perbandingan Group</div>
+      <div class="section-title">LOB</div>
       <div class="lfl-group-grid" id="lflGroupGrid"></div>
 
-      <div class="section-title">Rincian per LOB (Tahun Lalu vs Tahun Ini)</div>
+      <div class="section-title">Detail LOB</div>
       <div class="lfl-table-wrap">
         <table class="lfl-table">
           <thead>
@@ -1617,7 +1617,7 @@
         </table>
       </div>
 
-      <div class="section-title">Tren Harian (Tgl 1 – Akhir Periode)</div>
+      <div class="section-title">Dayli Trend</div>
       <div class="lfl-chart-card">
         <div class="lfl-chart-legend">
           <span><i class="lfl-dot" style="background:#CBD5E1;"></i><span id="legLflLy">2025</span></span>
@@ -1626,7 +1626,7 @@
         <div class="lfl-bars-scroll" id="lflDailyBars"></div>
       </div>
 
-      <div class="section-title">Perbandingan Model Produk</div>
+      <div class="section-title">Device</div>
       <div class="chip-row" id="lflModelFilterChips">
         <button type="button" class="chip-btn active" onclick="setLflModelCat('Semua', this)">Semua</button>
         <button type="button" class="chip-btn" onclick="setLflModelCat('iPhone', this)">iPhone</button>
@@ -1642,7 +1642,7 @@
               <th>Model Produk</th>
               <th style="text-align:center;" id="thModLy">LY</th>
               <th style="text-align:center;" id="thModTy">TY</th>
-              <th style="text-align:right;">Selisih Rp</th>
+              <th style="text-align:right;">Selisih</th>
             </tr>
           </thead>
           <tbody id="lflModelTableBody"></tbody>
@@ -3482,7 +3482,7 @@
       const lyY = data.lyYear;
 
       document.getElementById('lflPeriodMeta').innerText = data.mode === 'mtd'
-        ? `Periode MTD: Tanggal 1 – ${data.cutoffDay} ${mName} (${lyY} vs ${tyY})`
+        ? `Periode MTD : Tanggal 1 – ${data.cutoffDay} ${mName} (${lyY} vs ${tyY})`
         : `Periode Full Bulan: ${mName} ${lyY} vs ${mName} ${tyY}`;
 
       const alertBox = document.getElementById('lflAlertBox');
