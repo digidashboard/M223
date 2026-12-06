@@ -5593,8 +5593,10 @@
           await ensureMonths(!!force);
           if (!lflMonths.length) { box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:8px 0;">Belum ada data tersimpan.</div>'; return; }
           box.innerHTML = lflMonths.map(function (m) {
-            return '<div class="lfl-admin-row"><div><b>' + ymLabel(m.ym) + '</b><small>' + m.count.toLocaleString('id-ID') + ' item · ' + rp(m.sales) + ' · s/d tgl ' + m.maxDay + (m.source === 'active' ? ' · bulan aktif' : '') + '</small></div>' +
-              '<button type="button" class="lfl-del" data-ym="' + m.ym + '" onclick="deleteLflMonth(this.dataset.ym)">Hapus</button></div>';
+            const isActive = m.source === 'active';
+            return '<div class="lfl-admin-row"><div><b>' + ymLabel(m.ym) + '</b><small>' + m.count.toLocaleString('id-ID') + ' item · ' + rp(m.sales) + ' · s/d tgl ' + m.maxDay + (isActive ? ' · data aktif (Raw Data)' : '') + '</small></div>' +
+              (isActive ? '<span style="font-size:11px;color:var(--text-muted);white-space:nowrap;">Tidak bisa dihapus</span>'
+                        : '<button type="button" class="lfl-del" data-ym="' + m.ym + '" onclick="deleteLflMonth(this.dataset.ym)">Hapus</button>') + '</div>';
           }).join('');
         } catch (err) {
           box.innerHTML = '<div style="font-size:12px;color:var(--accent-red);padding:8px 0;">Gagal memuat: ' + escapeHtml(err.message) + '</div>';
