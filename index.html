@@ -991,6 +991,30 @@
       #lflBody > .lfl-full { grid-column:1 / -1; }
     }
   </style>
+  <style id="progressLoaderStyles">
+    /* ===== Loader persentase dashboard ===== */
+    .loading-text.loading-progress { margin: 56px 0; }
+    .lp-wrap { display:flex; flex-direction:column; align-items:center; gap:14px; }
+    .lp-ring { position:relative; width:104px; height:104px; }
+    .lp-ring svg { width:104px; height:104px; transform:rotate(-90deg); }
+    .lp-track { fill:none; stroke:var(--border); stroke-width:8; }
+    .lp-bar { fill:none; stroke:var(--primary); stroke-width:8; stroke-linecap:round; stroke-dasharray:302; stroke-dashoffset:302; transition:stroke-dashoffset .35s ease-out; }
+    .lp-pct { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:700; color:var(--text-main); font-variant-numeric:tabular-nums; }
+    .lp-pct small { font-size:13px; font-weight:600; margin-left:1px; color:var(--text-muted); }
+    .lp-title { font-size:14px; font-weight:600; color:var(--text-main); }
+    .lp-stage { font-size:12.5px; color:var(--text-muted); min-height:18px; }
+    .lp-wrap.done .lp-bar { stroke:var(--accent-green); }
+    .loading-text.lp-box-compact { margin: 18px 0; }
+    .lp-inline { padding: 26px 0; }
+    .lp-compact { gap:8px; }
+    .lp-compact .lp-ring, .lp-compact .lp-ring svg { width:68px; height:68px; }
+    .lp-compact .lp-track, .lp-compact .lp-bar { stroke-width:9; }
+    .lp-compact .lp-pct { font-size:17px; }
+    .lp-compact .lp-pct small { font-size:10px; }
+    .lp-compact .lp-title { font-size:13px; }
+    .lp-compact .lp-stage { font-size:11.5px; }
+    @media (prefers-reduced-motion: reduce) { .lp-bar { transition:none; } }
+  </style>
 </head>
 <body>
 
@@ -1047,7 +1071,7 @@
 
   <!-- TAB TARGET & SALES HARIAN -->
   <div id="tab-dashboard" class="tab-content active">
-    <div id="loadingDash" class="loading-text">Menyiapkan dashboard Anda...</div>
+    <div id="loadingDash" class="loading-text loading-progress"></div>
     
     <div id="storeView" style="display:none;">
       <div class="app-head">
@@ -2099,6 +2123,110 @@
       };
     }
 
+    // =========================================================
+    // LOADER PERSENTASE (dipakai di semua loading)
+    // Estimasi: naik pelan sampai ~92%, lalu 100% saat data tiba.
+    // =========================================================
+    const ProgressLoader = {
+      _s: {},
+      _n: 0,
+      STAGES: [[30, 'Menghubungi server...'], [70, 'Mengambil data...'], [100, 'Menyiapkan tampilan...']],
+      _stageText(stages, v) {
+        if (v >= 100) return 'Selesai!';
+        for (let i = 0; i < stages.length; i++) { if (v < stages[i][0]) return stages[i][1]; }
+        return stages[stages.length - 1][1];
+      },
+      _markup(title, compact, stage0) {
+        return '<div class="lp-wrap' + (compact ? ' lp-compact' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+          '<div class="lp-ring"><svg viewBox="0 0 110 110" aria-hidden="true"><circle class="lp-track" cx="55" cy="55" r="48"/><circle class="lp-bar" cx="55" cy="55" r="48"/></svg>' +
+          '<div class="lp-pct"><span class="lp-num">0</span><small>%</small></div></div>' +
+          '<div class="lp-title">' + escapeHtml(title) + '</div><div class="lp-stage">' + escapeHtml(stage0) + '</div></div>';
+      },
+      _paint(wrap, val, stages) {
+        if (!wrap) return;
+        const v = Math.min(100, Math.floor(val));
+        const bar = wrap.querySelector('.lp-bar'), num = wrap.querySelector('.lp-num'), st = wrap.querySelector('.lp-stage');
+        if (bar) bar.style.strokeDashoffset = String(302 - (302 * v / 100));
+        if (num) num.textContent = v;
+        wrap.setAttribute('aria-valuenow', v);
+        wrap.classList.toggle('done', v >= 100);
+        if (st) st.textContent = this._stageText(stages, v);
+      },
+      _next(v) { return Math.min(92, v + (92 - v) * 0.05 + 0.2); },
+      _stop(id) {
+        const st = this._s[id]; if (!st) return;
+        clearInterval(st.timer); st.timer = null; clearTimeout(st.hideTimer);
+      },
+      start(id, title, opts) {
+        opts = opts || {};
+        const box = document.getElementById(id); if (!box) return;
+        const st = this._s[id] || (this._s[id] = { val: 0, timer: null, hideTimer: null });
+        if (st.timer && box.querySelector('.lp-wrap') && box.style.display === 'block') return; // sudah berjalan
+        this._stop(id);
+        const stages = opts.stages || this.STAGES;
+        st.val = 0; st.stages = stages;
+        box.innerHTML = this._markup(title || 'Memuat...', !!opts.compact, stages[0][1]);
+        box.classList.add('loading-progress');
+        box.classList.toggle('lp-box-compact', !!opts.compact);
+        box.style.display = 'block';
+        this._paint(box.querySelector('.lp-wrap'), 0, stages);
+        st.timer = setInterval(() => {
+          const wrap = box.querySelector('.lp-wrap');
+          if (!wrap) { this._stop(id); return; }
+          st.val = this._next(st.val);
+          this._paint(wrap, st.val, st.stages);
+        }, 120);
+      },
+      complete(id) { // set 100% lalu tunggu sebentar supaya terlihat
+        const st = this._s[id], box = document.getElementById(id);
+        if (!st || !box || !st.timer) return Promise.resolve();
+        this._stop(id);
+        st.val = 100; this._paint(box.querySelector('.lp-wrap'), 100, st.stages);
+        return new Promise(r => setTimeout(r, 380));
+      },
+      finish(id) { // 100% lalu sembunyikan
+        const box = document.getElementById(id), st = this._s[id];
+        if (!box || !st) return;
+        this._stop(id);
+        st.val = 100; this._paint(box.querySelector('.lp-wrap'), 100, st.stages || this.STAGES);
+        st.hideTimer = setTimeout(() => { box.style.display = 'none'; }, 450);
+      },
+      hide(id) {
+        this._stop(id);
+        const box = document.getElementById(id);
+        if (box) box.style.display = 'none';
+      },
+      fail(id, msg) {
+        this._stop(id);
+        const box = document.getElementById(id);
+        if (box) { box.innerText = msg; box.style.display = 'block'; }
+      },
+      // Untuk placeholder yang diganti lewat innerHTML (berhenti otomatis saat elemen terganti)
+      inline(title, opts) {
+        opts = opts || {};
+        const id = 'lpi' + (++this._n), stages = opts.stages || this.STAGES;
+        const html = '<div id="' + id + '" class="lp-inline">' + this._markup(title, opts.compact !== false, stages[0][1]) + '</div>';
+        setTimeout(() => {
+          let val = 0;
+          const t = setInterval(() => {
+            const el = document.getElementById(id);
+            if (!el) { clearInterval(t); return; }
+            val = this._next(val);
+            this._paint(el.querySelector('.lp-wrap'), val, stages);
+          }, 120);
+        }, 0);
+        return html;
+      },
+      // Persentase di teks tombol (untuk upload)
+      button(btn, label) {
+        let val = 0;
+        const draw = () => { btn.innerText = label + ' ' + Math.floor(val) + '%'; };
+        draw();
+        const t = setInterval(() => { val = this._next(val); draw(); }, 200);
+        return { stop() { clearInterval(t); } };
+      }
+    };
+
     async function loadDashboardData(force = false) {
       if (isDashboardLoading && !force) return;
       if (dashboardData && !force) {
@@ -2108,8 +2236,7 @@
       }
 
       isDashboardLoading = true;
-      const loadingEl = document.getElementById('loadingDash');
-      if (loadingEl) loadingEl.style.display = 'block';
+      ProgressLoader.start('loadingDash', 'Menyiapkan dashboard Anda...');
 
       try {
         const res = await fetch(`${API_URL}?action=getDashboard`, { redirect: 'follow' });
@@ -2123,7 +2250,7 @@
         showLinkToast('Gagal menyambung ke server data');
       } finally {
         isDashboardLoading = false;
-        if (loadingEl) loadingEl.style.display = 'none';
+        ProgressLoader.finish('loadingDash');
       }
     }
 
@@ -2983,16 +3110,17 @@
       }
 
       isSohLoading = true;
-      document.getElementById('loadingSOH').style.display = 'block';
+      ProgressLoader.start('loadingSOH', 'Mengecek ketersediaan di gudang...', { stages: [[35, 'Menghubungi gudang...'], [75, 'Menghitung stok...'], [100, 'Menyiapkan tabel...']] });
       document.getElementById('sohTableContainer').style.display = 'none';
 
       try {
         const res = await fetch(`${API_URL}?action=getSOH`, { redirect: 'follow' });
         const json = await res.json();
         sohList = Array.isArray(json) ? json : (Array.isArray(json.items) ? json.items : (Array.isArray(json.soh) ? json.soh : []));
+        await ProgressLoader.complete('loadingSOH');
         renderSOH();
       } catch (err) {
-        document.getElementById('loadingSOH').innerText = 'Gagal memuat stok gudang.';
+        ProgressLoader.fail('loadingSOH', 'Gagal memuat stok gudang.');
       } finally {
         isSohLoading = false;
       }
@@ -3279,7 +3407,7 @@
         return;
       }
 
-      loadEl.style.display = 'block';
+      ProgressLoader.start('loadingBonus', 'Memverifikasi...', { compact: true, stages: [[50, 'Memeriksa PIN...'], [100, 'Mengambil data bonus...']] });
       document.getElementById('btnUnlock').disabled = true;
 
       try {
@@ -3317,7 +3445,7 @@
         errEl.innerText = 'Gagal terhubung ke server verifikasi.';
         errEl.style.display = 'block';
       } finally {
-        loadEl.style.display = 'none';
+        ProgressLoader.hide('loadingBonus');
         document.getElementById('btnUnlock').disabled = false;
       }
     }
@@ -3384,7 +3512,7 @@
       isBiodataLoading = true;
       const cont = document.getElementById('biodataListContainer');
       if (cont && allBiodataList.length === 0) {
-        cont.innerHTML = '<div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">Memuat biodata tim...</div>';
+        cont.innerHTML = ProgressLoader.inline('Memuat biodata tim...');
       }
 
       try {
@@ -3812,7 +3940,7 @@
       if (staffList.length === 0) {
         sumEl.innerHTML = `<div class="dsb-top"><span>${activeDay.dayFull}, ${activeDay.dateNum} ${activeDay.monthShort} ${activeDay.year}</span></div>`;
         listEl.innerHTML = isBiodataLoading
-          ? '<div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">Memuat daftar staf dari Biodata...</div>'
+          ? ProgressLoader.inline('Memuat daftar staf dari Biodata...')
           : '<div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">Belum ada nama staf di <b>Biodata</b>. Tambahkan profil tim di menu Biodata terlebih dahulu.</div>';
         return;
       }
@@ -3893,7 +4021,7 @@
           ? '<option value="">Memuat Biodata Staf...</option>'
           : '<option value="">Belum ada data di Biodata</option>';
         container.innerHTML = isBiodataLoading
-          ? '<div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">Memuat daftar staf dari Biodata...</div>'
+          ? ProgressLoader.inline('Memuat daftar staf dari Biodata...')
           : '<div style="text-align:center; padding:30px; color:var(--text-muted); font-size:13px;">Belum ada nama staf di <b>Biodata</b>. Tambahkan profil tim di menu Biodata terlebih dahulu.</div>';
         return;
       }
@@ -4639,7 +4767,7 @@
       }
 
       btn.disabled = true;
-      btn.innerText = 'Memproses & Mengunggah...';
+      const btnProg = ProgressLoader.button(btn, 'Mengunggah...');
       statusEl.style.color = 'var(--text-muted)';
       statusEl.innerText = 'Membaca file spreadsheet...';
 
@@ -4681,6 +4809,7 @@
         statusEl.style.color = 'var(--accent-red)';
         statusEl.innerText = 'Gagal mengunggah file: ' + err.message;
       } finally {
+        btnProg.stop();
         btn.disabled = false;
         btn.innerText = 'Sinkronisasi Data';
       }
@@ -4837,7 +4966,7 @@
       const loadingEl = document.getElementById('bdLoadingBox');
       const emptyEl = document.getElementById('bdEmptyBox');
       const tableWrap = document.getElementById('bdTableWrap');
-      if (loadingEl) loadingEl.style.display = 'block';
+      ProgressLoader.start('bdLoadingBox', 'Memuat rincian produk...', { compact: true });
       if (emptyEl) emptyEl.style.display = 'none';
       if (tableWrap) tableWrap.style.display = 'none';
 
@@ -4879,7 +5008,7 @@
           }
         }
 
-        if (loadingEl) loadingEl.style.display = 'none';
+        ProgressLoader.hide('bdLoadingBox');
         if (emptyEl) {
           emptyEl.style.display = 'block';
           emptyEl.innerHTML = `Belum dapat memuat breakdown.<br><span style="font-size:11px;">Pastikan fungsi <b>getProductBreakdown</b> sudah ditambahkan &amp; di-deploy di Code.gs.</span>`;
@@ -4893,7 +5022,7 @@
       const tableWrap = document.getElementById('bdTableWrap');
       const tbody = document.getElementById('bdTableBody');
 
-      if (loadingEl) loadingEl.style.display = 'none';
+      ProgressLoader.hide('bdLoadingBox');
 
       const cacheKey = `${bdCurrentStartDate}|${bdCurrentEndDate}|${bdCurrentStaff}`;
       const cached = productBreakdownCache[cacheKey];
@@ -5171,11 +5300,11 @@
 
       window.loadLflData = async function () {
         el('lflError').style.display = 'none';
-        el('loadingLfl').style.display = 'block';
+        ProgressLoader.start('loadingLfl', 'Menghitung perbandingan tahun lalu...');
         try {
           await ensureMonths(false);
           if (!lflMonths.length) {
-            el('loadingLfl').style.display = 'none';
+            ProgressLoader.hide('loadingLfl');
             el('lflBody').style.display = 'none';
             showLflError('Belum ada data penjualan tersimpan. Upload data lewat tab Admin dulu.');
             return;
@@ -5183,7 +5312,7 @@
           fillMonthSelect();
           await fetchAndRender();
         } catch (err) {
-          el('loadingLfl').style.display = 'none';
+          ProgressLoader.hide('loadingLfl');
           showLflError('Gagal memuat LFL: ' + err.message);
         }
       };
@@ -5207,18 +5336,19 @@
         const key = lflYm + '|' + lflMode;
         el('lflError').style.display = 'none';
         if (lflCache[key]) { lflData = lflCache[key]; renderLfl(); return; }
-        el('loadingLfl').style.display = 'block';
+        ProgressLoader.start('loadingLfl', 'Menghitung perbandingan tahun lalu...');
         el('lflBody').style.display = 'none';
         try {
           const url = API_URL + '?action=getLflComparison&month=' + month + '&tyYear=' + tyYear + '&lyYear=' + (tyYear - 1) + '&mode=' + lflMode;
           const r = await getJson(url);
           if (!r || r.success === false) throw new Error((r && r.message) || 'Respons tidak valid.');
           lflCache[key] = r; lflData = r;
+          await ProgressLoader.complete('loadingLfl');
           renderLfl();
         } catch (err) {
           showLflError('Gagal memuat perbandingan: ' + err.message);
         } finally {
-          el('loadingLfl').style.display = 'none';
+          ProgressLoader.hide('loadingLfl');
         }
       }
 
@@ -5301,7 +5431,7 @@
 
         body.innerHTML = html;
         body.style.display = '';
-        el('loadingLfl').style.display = 'none';
+        ProgressLoader.hide('loadingLfl');
       }
 
       window.setLflModelCat = function (c) { lflModelCat = c; lflShowAllModels = false; renderLfl(); };
@@ -5357,7 +5487,7 @@
         const fSpw = el('fileLflSPW').files[0], fMsr = el('fileLflMSR').files[0];
         const st = el('statusLfl'), btn = el('btnUploadLfl');
         if (!fSpw) { st.style.color = 'var(--accent-red)'; st.innerText = 'Pilih file SPW historis dulu.'; return; }
-        btn.disabled = true; btn.innerText = 'Memproses & Mengunggah...';
+        btn.disabled = true; const btnProg = ProgressLoader.button(btn, 'Mengunggah...');
         st.style.color = 'var(--text-muted)'; st.innerText = 'Membaca file spreadsheet...';
         try {
           const rows = await Promise.all([readExcelFile(fSpw), readExcelFile(fMsr)]);
@@ -5380,7 +5510,7 @@
         } catch (err) {
           st.style.color = 'var(--accent-red)'; st.innerText = 'Gagal mengunggah file: ' + err.message;
         } finally {
-          btn.disabled = false; btn.innerText = 'Simpan Data Historis';
+          btnProg.stop(); btn.disabled = false; btn.innerText = 'Simpan Data Historis';
         }
       };
 
