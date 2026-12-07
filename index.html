@@ -1804,7 +1804,47 @@
         <textarea id="closingReportText" class="wa-report-textarea" placeholder="Menyiapkan format laporan..."></textarea>
       </div>
 
-      
+      <!-- TAB 2: REPORT QOALA & OPERATOR MTD -->
+      <div id="waReportPane2" style="display:none;">
+        <div class="wa-config-card">
+          <div class="wa-lob-head" style="margin-bottom:8px;">
+            <span class="wa-config-label" style="margin-bottom:0;">Target MTD (Berlaku 1 Bulan)</span>
+            <span id="waVasMonthBadge" class="wa-month-badge">-</span>
+          </div>
+          <div class="wa-vas-grid">
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetQoala">Qoala</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetQoala" inputmode="numeric" placeholder="65.000.000" oninput="onClosingVasMtdTargetInput('qoala', this)">
+              </div>
+            </div>
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetTelkomsel">Telkomsel</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetTelkomsel" inputmode="numeric" placeholder="20.000.000" oninput="onClosingVasMtdTargetInput('telkomsel', this)">
+              </div>
+            </div>
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetXl">XL</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetXl" inputmode="numeric" placeholder="5.000.000" oninput="onClosingVasMtdTargetInput('xl', this)">
+              </div>
+            </div>
+            <div class="wa-vas-field">
+              <label class="wa-vas-field-lbl" for="closingMtdTargetIndosat">Indosat</label>
+              <div class="wa-target-input-wrap">
+                <span class="wa-target-prefix">Rp</span>
+                <input type="text" id="closingMtdTargetIndosat" inputmode="numeric" placeholder="15.000.000" oninput="onClosingVasMtdTargetInput('indosat', this)">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <textarea id="closingReportVasText" class="wa-report-textarea" style="min-height:310px;" placeholder="Menyiapkan format laporan Qoala &amp; Operator..."></textarea>
+      </div>
 
       <div style="display:flex; gap:8px; margin-top:12px;">
         <button type="button" class="btn-copy-link" style="padding:12px; font-weight:600;" onclick="copyClosingReport()">
