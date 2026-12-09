@@ -1647,6 +1647,61 @@ window.DigimapLogic = (function () {
     .profil-note { margin-top:10px; font-size:11.5px; color:var(--text-muted); line-height:1.5; text-align:center; }
     .fb-demo-note { font-size:12px; color:var(--text-muted); background:var(--surface-2); border:1px dashed var(--border); border-radius:10px; padding:12px; text-align:center; line-height:1.5; }
     body.fb-demo #inputPin, body.fb-demo #bonusStaffSelect, body.fb-demo #bonusStaffSelect + .m-select { display:none !important; }
+    /* ===== Profil v2 ===== */
+    .pf-hero { position:relative; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); overflow:hidden; text-align:center; padding:0 18px 18px; box-shadow:var(--shadow-soft); }
+    .pf-banner { height:104px; margin:0 -18px; background:linear-gradient(135deg, #2F7DE1 0%, #5B9BF0 55%, #A9CBF7 100%); position:relative; }
+    .pf-banner::after { content:""; position:absolute; inset:0; background:radial-gradient(circle at 85% 20%, rgba(255,255,255,.28), transparent 45%), radial-gradient(circle at 10% 90%, rgba(255,255,255,.18), transparent 40%); }
+    .pf-avatar-wrap { margin-top:-66px; margin-bottom:10px; position:relative; z-index:1; display:flex; justify-content:center; }
+    .pf-avatar { width:128px; height:128px; border-radius:50%; object-fit:cover; display:block; border:4px solid #FFF; box-shadow:0 6px 18px rgba(16,24,40,.16); background:#FFF; }
+    .pf-avatar-initial { background:var(--primary); color:#FFF; font-size:40px; font-weight:600; display:flex; align-items:center; justify-content:center; }
+    .pf-avatar-btn { position:relative; border:none; background:none; padding:0; cursor:zoom-in; border-radius:50%; }
+    .pf-avatar-btn:active { transform:scale(.97); }
+    .pf-zoom { position:absolute; right:4px; bottom:6px; width:32px; height:32px; border-radius:50%; background:var(--primary); border:3px solid #FFF; display:flex; align-items:center; justify-content:center; }
+    .pf-zoom svg { width:15px; height:15px; fill:none; stroke:#FFF; stroke-width:2.2; stroke-linecap:round; }
+    .pf-chips { display:flex; flex-wrap:wrap; gap:6px; justify-content:center; margin-top:14px; }
+    .pf-chip { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:var(--text-main); background:var(--surface-2); border:1px solid var(--border); padding:5px 10px; border-radius:999px; }
+    .pf-chip .ic { margin:0; color:var(--primary); width:13px; height:13px; }
+    .pf-chip-hot { background:#FFF4D6; border-color:#F6E0A0; color:#8A5A00; }
+    .pf-chip-hot .ic { color:#C98400; }
+    .pf-perf { width:100%; display:flex; align-items:center; gap:14px; text-align:left; background:var(--primary-soft); border:1px solid #D5E6FA; border-radius:var(--radius-large); padding:14px 14px 14px 16px; cursor:pointer; color:inherit; font:inherit; }
+    .pf-perf:active { transform:scale(.99); }
+    .pf-ring, .pf-ring svg { width:78px; height:78px; }
+    .pf-ring .ring-label { font-size:16px; }
+    .pf-perf-info { flex:1; min-width:0; }
+    .pf-perf-big { font-size:18px; font-weight:600; letter-spacing:-.3px; margin:1px 0; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .pf-perf-stats { display:flex; gap:12px; margin-top:6px; font-size:11.5px; color:var(--text-muted); flex-wrap:wrap; }
+    .pf-perf-stats b { color:var(--text-main); font-weight:700; }
+    .pf-week { width:100%; display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); padding:10px 8px; cursor:pointer; font:inherit; color:inherit; }
+    .pf-day { position:relative; display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 0 7px; border-radius:11px; }
+    .pf-day-today { background:var(--primary-soft); box-shadow:inset 0 0 0 1.5px var(--primary); }
+    .pf-day-name { font-size:10px; color:var(--text-muted); font-weight:500; }
+    .pf-day-num { font-size:14px; font-weight:700; }
+    .pf-day-shift { font-size:9.5px; font-weight:700; padding:2px 0; width:34px; text-align:center; border-radius:6px; }
+    .pf-day-note { position:absolute; top:4px; right:5px; width:6px; height:6px; border-radius:50%; background:#E8A317; }
+    .pf-bio { padding:6px 16px 14px; }
+    .pf-row { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid #F0F2F6; font-size:13px; }
+    .pf-row:last-of-type { border-bottom:none; }
+    .pf-row-ic { width:32px; height:32px; border-radius:10px; background:var(--primary-soft); color:var(--primary); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .pf-row-ic .ic { margin:0; width:16px; height:16px; }
+    .pf-row-lbl { color:var(--text-muted); font-weight:500; white-space:nowrap; }
+    .pf-row-val { margin-left:auto; text-align:right; font-weight:600; overflow-wrap:anywhere; }
+    .pf-row-val a { color:#1FA855; text-decoration:none; }
+    .pf-bio .form-actions { border-top:none; padding-top:4px; }
+    .pf-menu { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); overflow:hidden; margin-bottom:8px; }
+    .pf-menu-row { width:100%; display:flex; align-items:center; gap:12px; padding:13px 16px; background:none; border:none; border-bottom:1px solid #F0F2F6; cursor:pointer; font:inherit; color:var(--text-main); text-align:left; }
+    .pf-menu-row:last-child { border-bottom:none; }
+    .pf-menu-row:active { background:var(--surface-2); }
+    .pf-menu-ic { width:32px; height:32px; border-radius:10px; background:var(--surface-2); color:var(--text-muted); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .pf-menu-ic .ic { margin:0; width:16px; height:16px; }
+    .pf-menu-txt { flex:1; font-size:14px; font-weight:500; }
+    .pf-menu-arrow { color:var(--text-muted); font-size:20px; line-height:1; transition:transform .2s; }
+    .pf-menu-danger { color:var(--accent-red); }
+    .pf-menu-danger .pf-menu-ic { background:#FDECEC; color:var(--accent-red); }
+    .pf-pw-form { padding:4px 16px 16px; border-bottom:1px solid #F0F2F6; }
+    .pf-photo-overlay { position:fixed; inset:0; z-index:2500; background:rgba(10,14,22,.88); display:none; align-items:center; justify-content:center; padding:24px; cursor:zoom-out; }
+    .pf-photo-overlay.open { display:flex; animation:fadeIn .2s ease; }
+    .pf-photo-overlay img { max-width:min(92vw, 560px); max-height:82vh; border-radius:18px; object-fit:contain; box-shadow:0 20px 50px rgba(0,0,0,.4); cursor:default; }
+    .pf-photo-close { position:absolute; top:16px; right:16px; width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,.16); color:#FFF; font-size:16px; cursor:pointer; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -7108,8 +7163,9 @@ function renderProfile() {
 
   if (isDemo()) {
     body.innerHTML = `
-    <div class="profil-hero">
-      <div class="profil-avatar">${esc(initials)}</div>
+    <div class="pf-hero">
+      <div class="pf-banner"></div>
+      <div class="pf-avatar-wrap"><div class="pf-avatar pf-avatar-initial">${esc(initials)}</div></div>
       <div class="profil-name">${esc(ME.name || 'Akun Demo')}</div>
       <div class="bio-badges" style="justify-content:center;"><span class="bio-bday-badge">Mode Demo</span></div>
       <div class="profil-user">@${esc(ME.username || '-')}</div>
@@ -7123,31 +7179,56 @@ function renderProfile() {
     </button>`;
     return;
   }
+  const bday = b ? ulangTahunInfo(b.dob) : null;
+  const photoAvatar = b && b.photo
+    ? `<button type="button" class="pf-avatar-btn" onclick="pfOpenPhoto()" aria-label="Lihat foto profil"><img src="${esc(b.photo)}" class="pf-avatar" alt=""><span class="pf-zoom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></span></button>`
+    : `<div class="pf-avatar pf-avatar-initial">${esc(initials)}</div>`;
+  const ICON = {
+    nik: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><line x1="13" y1="10" x2="18" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/></svg>',
+    cal: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    time: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+    wa: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+    cake: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><line x1="12" y1="8" x2="12" y2="21"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>',
+    shirt: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>',
+    pin: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>',
+    lock: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+    out: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>',
+    edit: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>'
+  };
+  const irow = (ic, lbl, val, href) => `<div class="pf-row"><span class="pf-row-ic">${ic}</span><span class="pf-row-lbl">${lbl}</span><span class="pf-row-val">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(val)}</a>` : esc(val || '-')}</span></div>`;
+  const waHref = b && typeof formatWaHref === 'function' ? formatWaHref(b.wa) : '';
+
   body.innerHTML = `
-    <div class="profil-hero">
-      ${avatar}
+    <div class="pf-hero">
+      <div class="pf-banner"></div>
+      <div class="pf-avatar-wrap">${photoAvatar}</div>
       <div class="profil-name">${esc(displayName)}</div>
       <div class="bio-badges" style="justify-content:center;">
         <span class="bio-role-badge">${esc((b && b.role) || (ME.role === 'admin' ? 'Admin' : 'Staff Toko'))}</span>
         ${ME.role === 'admin' ? '<span class="bio-bday-badge">Admin</span>' : ''}
       </div>
       <div class="profil-user">@${esc(ME.username || '-')}</div>
+      <div class="pf-chips">
+        ${masa ? `<span class="pf-chip">${ICON.time}${esc(masa)}</span>` : ''}
+        ${bday ? `<span class="pf-chip ${bday.days <= 7 ? 'pf-chip-hot' : ''}">${ICON.cake}${esc(bday.text)}</span>` : ''}
+        <span class="pf-chip" id="pfRankChip" style="display:none;"></span>
+      </div>
     </div>
+
+    <div id="pfPerf"></div>
+    <div id="pfWeek"></div>
 
     ${b ? `
     <div class="section-title">Biodata</div>
-    <div class="bio-card">
-      <div class="bio-details">
-        ${row('NIK', b.nik)}
-        ${row('Tgl Masuk', b.joinDate ? tglIndo(b.joinDate) : '-')}
-        ${masa ? row('Masa Kerja', masa) : ''}
-        ${row('WhatsApp', b.wa)}
-        ${row('Tanggal Lahir', b.dob ? tglIndo(b.dob) : '-')}
-        ${row('Ukuran Baju', b.shirt)}
-        ${row('Alamat', b.address)}
-      </div>
+    <div class="bio-card pf-bio">
+      ${irow(ICON.nik, 'NIK', b.nik)}
+      ${irow(ICON.cal, 'Tgl Masuk', b.joinDate ? tglIndo(b.joinDate) : '-')}
+      ${irow(ICON.wa, 'WhatsApp', b.wa, waHref)}
+      ${irow(ICON.cake, 'Tanggal Lahir', b.dob ? tglIndo(b.dob) : '-')}
+      ${irow(ICON.shirt, 'Ukuran Baju', b.shirt)}
+      ${irow(ICON.pin, 'Alamat', b.address)}
       ${canEditBio(b.id) ? `<div class="form-actions">
-        <button type="button" class="btn-copy-link" onclick="openEditBiodataModal('${esc(b.id)}')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Edit Biodata</button>
+        <button type="button" class="btn-copy-link" onclick="openEditBiodataModal('${esc(b.id)}')">${ICON.edit} Edit Biodata</button>
       </div>` : `<div class="profil-note">Biodata ini belum disambungkan ke akunmu, jadi belum bisa diedit. Minta admin menyambungkannya di menu Akun Pengguna.</div>`}
     </div>` : `
     <div class="section-title">Biodata</div>
@@ -7156,17 +7237,131 @@ function renderProfile() {
       <div style="font-size:12px; color:var(--text-muted); line-height:1.5;">${bios.length ? 'Minta admin menyambungkan akunmu ke biodata di menu Admin → Akun Pengguna.' : ''}</div>
     </div>`}
 
-    <div class="section-title">Ganti Password</div>
-    <div class="card" style="padding:18px;">
-      <input type="password" id="profOldPw" class="profil-input" placeholder="Password Lama" autocomplete="current-password">
-      <input type="password" id="profNewPw" class="profil-input" placeholder="Password Baru (min 6 karakter)" autocomplete="new-password">
-      <button type="button" class="btn-outline" style="margin-top:4px;" onclick="profilGantiPassword()">Simpan Password Baru</button>
-      <div id="profPwStatus" class="fb-status"></div>
-    </div>
+    <div class="section-title">Akun</div>
+    <div class="pf-menu">
+      <button type="button" class="pf-menu-row" onclick="pfTogglePw()">
+        <span class="pf-menu-ic">${ICON.lock}</span><span class="pf-menu-txt">Ganti Password</span><span class="pf-menu-arrow" id="pfPwArrow">›</span>
+      </button>
+      <div id="pfPwForm" class="pf-pw-form" style="display:none;">
+        <input type="password" id="profOldPw" class="profil-input" placeholder="Password Lama" autocomplete="current-password">
+        <input type="password" id="profNewPw" class="profil-input" placeholder="Password Baru (min 6 karakter)" autocomplete="new-password">
+        <button type="button" class="btn-outline" style="margin-top:2px;" onclick="profilGantiPassword()">Simpan Password Baru</button>
+        <div id="profPwStatus" class="fb-status"></div>
+      </div>
+      <button type="button" class="pf-menu-row pf-menu-danger" onclick="fbLogout()">
+        <span class="pf-menu-ic">${ICON.out}</span><span class="pf-menu-txt">Keluar dari Akun</span><span class="pf-menu-arrow">›</span>
+      </button>
+    </div>`;
+  pfPhotoSrc = (b && b.photo) || '';
+  fillProfileExtras(++pfToken, b);
+}
 
-    <button type="button" class="profil-logout" onclick="fbLogout()">
-      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Keluar dari Akun
-    </button>`;
+let pfToken = 0;
+let pfPhotoSrc = '';
+
+function ulangTahunInfo(dobIso) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(dobIso || '')) return null;
+  const [, m, d] = dobIso.slice(0, 10).split('-').map(Number);
+  const now = new Date(); now.setHours(0, 0, 0, 0);
+  let next = new Date(now.getFullYear(), m - 1, d);
+  if (next < now) next = new Date(now.getFullYear() + 1, m - 1, d);
+  const days = Math.round((next - now) / 86400000);
+  const bln = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const text = days === 0 ? 'Ulang tahun hari ini!' : (days <= 30 ? 'Ultah ' + days + ' hari lagi' : 'Ultah ' + d + ' ' + bln[m - 1]);
+  return { days, text };
+}
+
+window.pfTogglePw = function () {
+  const f = $('pfPwForm'), a = $('pfPwArrow');
+  const open = f.style.display === 'none';
+  f.style.display = open ? 'block' : 'none';
+  if (a) a.style.transform = open ? 'rotate(90deg)' : '';
+};
+
+window.pfOpenPhoto = function () {
+  if (!pfPhotoSrc) return;
+  let ov = $('pfPhotoOverlay');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'pfPhotoOverlay';
+    ov.className = 'pf-photo-overlay';
+    ov.innerHTML = '<button type="button" class="pf-photo-close" aria-label="Tutup">✕</button><img alt="Foto profil">';
+    ov.addEventListener('click', e => { if (e.target.tagName !== 'IMG') ov.classList.remove('open'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') ov.classList.remove('open'); });
+    document.body.appendChild(ov);
+  }
+  ov.querySelector('img').src = pfPhotoSrc;
+  ov.classList.add('open');
+};
+
+async function fillProfileExtras(token, b) {
+  // ---- Performa bulan ini ----
+  try {
+    let dd = (typeof dashboardData !== 'undefined' && dashboardData) ? dashboardData : null;
+    if (!dd && typeof normalizeDashboardData === 'function') dd = normalizeDashboardData(await handlers.getDashboard());
+    if (token !== pfToken) return;
+    const target = String(ME.name || '').trim().toLowerCase();
+    const key = dd && dd.staff ? Object.keys(dd.staff).find(k => k.trim().toLowerCase() === target) : null;
+    const st = key ? dd.staff[key] : null;
+    const box = $('pfPerf');
+    if (st && box) {
+      const ranking = Array.isArray(dd.ranking) ? dd.ranking : [];
+      const ri = ranking.findIndex(r => String(r.name).trim().toLowerCase() === target);
+      const rank = st.rank || (ri >= 0 ? ri + 1 : 0);
+      const sales = Number(st.totalSales) || 0, tgt = Number(st.totalTarget) || 0;
+      const pct = st.achieved > 0 ? Math.round(st.achieved) : (tgt > 0 ? Math.round(sales / tgt * 100) : 0);
+      const units = (st.qtyIphone || 0) + (st.qtyIpad || 0) + (st.qtyMac || 0) + (st.qtyWatch || 0) + (st.qtyAirpods || 0);
+      const c = 2 * Math.PI * 34;
+      box.innerHTML = `
+        <div class="section-title">Performa Bulan Ini</div>
+        <button type="button" class="pf-perf" onclick="switchTab('dashboard'); openStaffPerformance(${JSON.stringify(key).replace(/"/g, '&quot;')})">
+          <div class="ring-wrap pf-ring">
+            <svg viewBox="0 0 84 84" aria-hidden="true"><circle class="ring-bg" cx="42" cy="42" r="34"/><circle class="ring-fg" cx="42" cy="42" r="34" stroke-dasharray="${Math.min(100, pct) / 100 * c} ${c}" transform="rotate(-90 42 42)"/></svg>
+            <span class="ring-label">${pct}%</span>
+          </div>
+          <div class="pf-perf-info">
+            <div class="ring-sub">Total sales</div>
+            <div class="pf-perf-big">Rp ${fmt(sales)}</div>
+            <div class="ring-sub">Target Rp ${fmt(tgt)}</div>
+            <div class="pf-perf-stats">
+              <span><b>${rank ? '#' + rank : '-'}</b> peringkat</span>
+              <span><b>${fmt(units)}</b> unit device</span>
+            </div>
+          </div>
+          <span class="pf-menu-arrow">›</span>
+        </button>`;
+      const chip = $('pfRankChip');
+      if (chip && rank) { chip.style.display = ''; chip.innerHTML = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>Peringkat #' + rank; }
+    }
+  } catch (e) { console.warn('Performa profil gagal dimuat:', e); }
+
+  // ---- Jadwal minggu ini ----
+  try {
+    if (!b || typeof getWeekList !== 'function') return;
+    const days = getWeekList(getMondayOfDate(new Date()));
+    const r = await handlers.getSchedule({ startDate: days[0].key, endDate: days[6].key });
+    if (token !== pfToken) return;
+    const sched = (r && r.schedule) || {};
+    const nameKey = String(b.name || '').trim();
+    const today = todayIso();
+    const box = $('pfWeek');
+    if (!box) return;
+    box.innerHTML = `
+      <div class="section-title">Jadwal Minggu Ini</div>
+      <button type="button" class="pf-week" onclick="switchTab('staf'); openStaffSubMenu('jadwal')">
+        ${days.map(d => {
+          const cell = (sched[d.key] || {})[nameKey] || { shift: 'P', note: '' };
+          const code = SHIFTS[cell.shift] ? cell.shift : 'P';
+          const hasNote = !!String(cell.note || '').trim();
+          return `<div class="pf-day ${d.key === today ? 'pf-day-today' : ''}">
+            <span class="pf-day-name">${d.dayShort}</span>
+            <span class="pf-day-num">${d.dateNum}</span>
+            <span class="pf-day-shift ${SHIFTS[code].badgeClass}">${SHIFTS[code].shortLabel}</span>
+            ${hasNote ? '<span class="pf-day-note" title="' + esc(cell.note) + '"></span>' : ''}
+          </div>`;
+        }).join('')}
+      </button>`;
+  } catch (e) { console.warn('Jadwal profil gagal dimuat:', e); }
 }
 
 window.profilGantiPassword = async function () {
