@@ -3610,7 +3610,7 @@ window.DigimapLogic = (function () {
             dailySalesCache[serverDate] = raw;
             updateStoreDailyPresetButtons();
           }
-          if (isInitialLoad && serverDate && /^\d{4}-\d{2}-\d{2}$/.test(serverDate)) {
+          if (isInitialLoad && serverDate && /^\d{4}-\d{2}-\d{2}$/.test(serverDate) && raw && raw.autoFallback) {
             window.latestSpwDateStr = serverDate;
             updateStoreTimegoneAndEstimation();
           }
@@ -6405,7 +6405,11 @@ const handlers = {
     const meta = await getMeta();
     if (!meta.activeYm) return { storeData: {}, staffList: [] };
     const [rows, tg] = await Promise.all([loadMonth(meta.activeYm), getTargets(meta.activeYm)]);
-    return L.computeDashboard(rows, tg);
+    const out = L.computeDashboard(rows, tg);
+    // Timegone dihitung dari tanggal transaksi terakhir di SPW, bukan tanggal hari ini
+    const lastDate = rows.length ? rows[rows.length - 1].date : (meta.lastDate || '');
+    if (lastDate) out.storeData.date = lastDate;
+    return out;
   },
   async getDailySales(p) {
     const date = L.toIsoDate(p.date) || todayIso();
