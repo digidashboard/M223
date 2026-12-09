@@ -1546,6 +1546,17 @@ window.DigimapLogic = (function () {
     .fb-user-list { margin-bottom:6px; }
     .fb-user-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px; }
     .fb-user-row small { display:block; color:var(--text-muted); font-size:11.5px; margin-top:2px; }
+    .admin-switch-scroll { display:flex; gap:4px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; }
+    .admin-switch-scroll::-webkit-scrollbar { display:none; }
+    .admin-switcher .sub-switch-btn { flex:0 0 auto; padding:8px 11px; }
+    @media (min-width:1024px) {
+      #adminHubChoice:not([style*="display: none"]):not([style*="display:none"]) { display:grid !important; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px; align-items:stretch; }
+      #adminHubChoice > .hero-header { grid-column:1 / -1; margin-bottom:4px; }
+      #adminHubChoice .hub-choice-card { margin-bottom:0; }
+      #tab-upload .admin-sub { max-width:560px; margin:0 auto; }
+      #tab-upload .admin-switcher { max-width:560px; margin-left:auto; margin-right:auto; }
+      .admin-switcher .sub-switch-btn { flex:1 1 auto; }
+    }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6122,8 +6133,6 @@ const FIREBASE_CONFIG = {
 };
 // Domain buatan untuk username (tidak perlu email asli)
 const USERNAME_DOMAIN = "digimap-m223.app";
-// URL Apps Script lama, hanya dipakai sekali untuk tombol migrasi
-const OLD_API_URL = "https://script.google.com/macros/s/AKfycbwQafvOo2JU_75b2wF6h40oqotR101fh9bqml7UGnEsxBE4JHuO-C5EfrKAAmHiVJ4w/exec";
 // ----------------------------------------------------------------
 
 const L = window.DigimapLogic;
@@ -6599,7 +6608,7 @@ function buildAdminPanel() {
   const wrap = document.createElement('div');
   wrap.className = 'fb-admin';
   wrap.innerHTML = `
-    <div class="card">
+    <div id="admin-sub-target" class="admin-sub" style="display:none;"><div class="card">
       <h2>Target Bulanan</h2>
       <p class="fb-sub">Sebelumnya diisi di sheet Target. Angka dalam rupiah.</p>
       <label>Bulan</label><input type="month" id="fbTgMonth">
@@ -6613,9 +6622,9 @@ function buildAdminPanel() {
       <div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>Nama</th><th>Total</th><th>Acc</th><th>Qoala</th></tr></thead><tbody id="fbTgStaff"></tbody></table></div>
       <button class="btn-primary" id="fbTgSave">Simpan Target</button>
       <div class="fb-status" id="fbTgStatus"></div>
-    </div>
+    </div></div>
 
-    <div class="card">
+    <div id="admin-sub-gaji" class="admin-sub" style="display:none;"><div class="card">
       <h2>Setting Insentif &amp; Gaji</h2>
       <p class="fb-sub">Sebelumnya diisi di sheet Bonus Setting. Slip gaji dihitung ulang setelah disimpan.</p>
       <label>Gaji Pokok</label><input type="text" inputmode="numeric" id="fbBnPokok">
@@ -6627,9 +6636,9 @@ function buildAdminPanel() {
       <button type="button" class="btn-outline" id="fbBnTunjAdd" style="margin-top:4px;">+ Tambah Tunjangan</button>
       <button class="btn-primary" id="fbBnSave">Simpan &amp; Hitung Ulang Slip Gaji</button>
       <div class="fb-status" id="fbBnStatus"></div>
-    </div>
+    </div></div>
 
-    <div class="card">
+    <div id="admin-sub-akun" class="admin-sub" style="display:none;"><div class="card">
       <h2>Akun Pengguna</h2>
       <p class="fb-sub">Setiap staf login dengan username dan password. Nama staf harus sama persis dengan nama di file SPW supaya slip gajinya cocok.</p>
       <div id="fbUserList" class="fb-user-list">Memuat...</div>
@@ -6644,28 +6653,15 @@ function buildAdminPanel() {
       <select id="fbUsRole"><option value="staff">Staf</option><option value="admin">Admin</option></select>
       <button class="btn-primary" id="fbUsCreate">Buat Akun</button>
       <div class="fb-status" id="fbUsStatus"></div>
-    </div>
-
-    <div class="card">
-      <h2>Migrasi dari Google Sheet</h2>
-      <p class="fb-sub">Sekali saja saat pindah. Link, biodata, dan jadwal diambil dari Apps Script lama (pastikan masih aktif).</p>
-      <button class="btn-outline" id="fbMigOld">Impor Link, Biodata &amp; Jadwal</button>
-      <div class="fb-status" id="fbMigOldStatus"></div>
-      <label style="margin-top:18px;">Arsip penjualan dari sheet "Raw Data" atau "Raw Data LFL"</label>
-      <p class="fb-sub" style="text-align:left;margin:0 0 8px;">Di Google Sheet: buka sheet-nya, File → Download → Microsoft Excel (.xlsx). Bisa upload beberapa file sekaligus.</p>
-      <input type="file" id="fbMigRaw" accept=".xlsx,.xls,.csv" multiple>
-      <button class="btn-outline" id="fbMigRawBtn">Impor Arsip Penjualan</button>
-      <div class="fb-status" id="fbMigRawStatus"></div>
-    </div>`;
+    </div></div>`;
   tab.appendChild(wrap);
+  buildAdminHub(tab, wrap);
 
   $('fbTgMonth').addEventListener('change', () => loadTargetForm($('fbTgMonth').value));
   $('fbTgSave').addEventListener('click', saveTargetForm);
   $('fbBnSave').addEventListener('click', saveBonusForm);
   $('fbBnTunjAdd').addEventListener('click', () => addTunjRow('', 0));
   $('fbUsCreate').addEventListener('click', createUserAccount);
-  $('fbMigOld').addEventListener('click', migrateFromOldApi);
-  $('fbMigRawBtn').addEventListener('click', importFlatRaw);
   wrap.addEventListener('input', e => {
     const t = e.target;
     if (t.matches('input[inputmode="numeric"]')) { const n = num(t.value); t.value = t.value.trim() === '' ? '' : fmt(n); }
@@ -6800,45 +6796,88 @@ async function createUserAccount() {
   }
 }
 
-async function migrateFromOldApi() {
-  if (!confirm('Ambil link, biodata, dan jadwal dari Apps Script lama? Data dengan ID yang sama akan ditimpa.')) return;
-  const btn = $('fbMigOld'); btn.disabled = true;
-  const get = async (q) => { const r = await window.__nativeFetch(OLD_API_URL + '?' + q, { redirect: 'follow' }); return r.json(); };
-  try {
-    setStatus('fbMigOldStatus', true, 'Mengambil data dari Apps Script...');
-    const [lk, bd, sc] = await Promise.all([get('action=getLinks'), get('action=getBiodata'), get('action=getSchedule&startDate=2000-01-01&endDate=2100-12-31')]);
-    const ops = [];
-    let t = tsNow();
-    (lk.links || []).forEach(l => ops.push({ type: 'set', ref: doc(db, 'links', String(l.id)), data: { title: l.title || '', desc: l.desc || '', cat: l.cat || 'Lainnya', category: l.cat || 'Lainnya', icon: l.icon || '', url: l.url || '', createdAt: t++ } }));
-    (bd.biodata || []).forEach(b => ops.push({ type: 'set', ref: doc(db, 'biodata', String(b.id)), data: { name: b.name || '', role: b.role || '', nik: b.nik || '', joinDate: b.joinDate || '', wa: b.wa || '', dob: b.dob || '', shirt: b.shirt || '', address: b.address || '', photo: b.photo || '', createdAt: t++ } }));
-    const sched = sc.schedule || {};
-    Object.keys(sched).forEach(date => { if (/^\d{4}-\d{2}-\d{2}$/.test(date)) ops.push({ type: 'set', ref: doc(db, 'schedule', date), data: { data: sched[date] } }); });
-    await commitOps(ops);
-    setStatus('fbMigOldStatus', true, 'Selesai: ' + (lk.links || []).length + ' link, ' + (bd.biodata || []).length + ' biodata, ' + Object.keys(sched).length + ' hari jadwal.');
-  } catch (e) {
-    setStatus('fbMigOldStatus', false, 'Gagal: ' + e.message + '. Pastikan Apps Script lama masih ter-deploy.');
-  } finally { btn.disabled = false; }
+// =========================================================
+// MENU ADMIN PER IKON (seperti menu Staf)
+// =========================================================
+const ADMIN_MENUS = [
+  { key: 'sync', label: 'Sync', title: 'Sinkronisasi Data', desc: 'Upload file SPW, MSR & Stock Position terbaru', color: 'blue',
+    icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 16 12 12 8 16"/><line x1="12" y1="12" x2="12" y2="21"/><path d="M20.39 18.39A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.3"/></svg>' },
+  { key: 'lfl', label: 'LFL', title: 'Data Historis LFL', desc: 'Upload & kelola data penjualan tahun lalu', color: 'purple',
+    icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>' },
+  { key: 'target', label: 'Target', title: 'Target Bulanan', desc: 'Target toko, LOB & target per staf', color: 'green',
+    icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>' },
+  { key: 'gaji', label: 'Gaji', title: 'Insentif & Gaji', desc: 'Gaji pokok, insentif per unit & tunjangan', color: 'orange',
+    icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>' },
+  { key: 'akun', label: 'Akun', title: 'Akun Pengguna', desc: 'Buat akun staf & atur akses login', color: 'blue',
+    icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' }
+];
+
+function buildAdminHub(tab, wrap) {
+  // Dua kartu bawaan (upload data & LFL) dipindah ke sub-halaman masing-masing
+  const builtIn = Array.from(tab.children).filter(el => el.classList.contains('card'));
+  const subSync = document.createElement('div'); subSync.id = 'admin-sub-sync'; subSync.className = 'admin-sub'; subSync.style.display = 'none';
+  const subLfl = document.createElement('div'); subLfl.id = 'admin-sub-lfl'; subLfl.className = 'admin-sub'; subLfl.style.display = 'none';
+  if (builtIn[0]) subSync.appendChild(builtIn[0]);
+  if (builtIn[1]) subLfl.appendChild(builtIn[1]);
+
+  const hubEl = document.createElement('div');
+  hubEl.id = 'adminHubChoice';
+  hubEl.innerHTML = `
+    <div class="hero-header">
+      <div class="hero-title">Admin Panel</div>
+      <div class="hero-name" style="font-size:23px;">Kelola Data & Akun</div>
+      <div style="font-size:12px; opacity:0.9; margin-top:4px;">Pilih menu yang ingin dikelola</div>
+    </div>` + ADMIN_MENUS.map(m => `
+    <div class="hub-choice-card" onclick="openAdminSubMenu('${m.key}')">
+      <div class="hub-choice-icon bg-${m.color} c-${m.color}">${m.icon}</div>
+      <div class="hub-choice-info">
+        <div class="hub-choice-title">${m.title}</div>
+        <div class="hub-choice-desc">${m.desc}</div>
+      </div>
+      <div class="hub-choice-arrow">›</div>
+    </div>`).join('');
+
+  const bar = document.createElement('div');
+  bar.id = 'adminSubSwitcher';
+  bar.className = 'sub-switcher-bar admin-switcher';
+  bar.style.display = 'none';
+  bar.innerHTML = `<button type="button" class="btn-back-hub" onclick="showAdminHubChoice()">‹ Admin</button><div class="admin-switch-scroll">` +
+    ADMIN_MENUS.map(m => `<button type="button" id="btnAdminSub-${m.key}" class="sub-switch-btn" onclick="openAdminSubMenu('${m.key}')">${m.icon} ${m.label}</button>`).join('') + `</div>`;
+
+  tab.insertBefore(hubEl, tab.firstChild);
+  tab.insertBefore(bar, hubEl.nextSibling);
+  tab.insertBefore(subSync, wrap);
+  tab.insertBefore(subLfl, wrap);
+
+  // Setiap kali tab Admin dibuka, kembali ke menu pilihan
+  const origSwitchTab = window.switchTab;
+  window.switchTab = function (name) {
+    origSwitchTab(name);
+    if (name === 'upload') showAdminHubChoice();
+  };
+  showAdminHubChoice();
 }
 
-async function importFlatRaw() {
-  const files = Array.from($('fbMigRaw').files || []);
-  if (!files.length) return setStatus('fbMigRawStatus', false, 'Pilih file dulu.');
-  const btn = $('fbMigRawBtn'); btn.disabled = true;
-  try {
-    setStatus('fbMigRawStatus', true, 'Membaca file...');
-    let records = [];
-    for (const f of files) records = records.concat(L.parseFlatRawSheet(await window.readExcelFile(f)));
-    if (!records.length) throw new Error('Tidak ada baris penjualan yang terbaca. Pastikan kolom A berisi tanggal dan kolom C nama staf.');
-    const before = await getMeta(true);
-    const yms = await replaceMonths(records, { setActive: !before.activeYm });
-    const after = await getMeta(true);
-    if (after.activeYm && yms.indexOf(after.activeYm) !== -1) await recomputePayroll();
-    resetDashboardClientCache();
-    setStatus('fbMigRawStatus', true, 'Tersimpan ' + records.length + ' item untuk ' + yms.join(', ') + '.');
-  } catch (e) {
-    setStatus('fbMigRawStatus', false, 'Gagal: ' + e.message);
-  } finally { btn.disabled = false; }
-}
+window.showAdminHubChoice = function () {
+  $('adminHubChoice').style.display = 'block';
+  $('adminSubSwitcher').style.display = 'none';
+  document.querySelectorAll('#tab-upload .admin-sub').forEach(el => { el.style.display = 'none'; });
+};
+
+window.openAdminSubMenu = function (key) {
+  $('adminHubChoice').style.display = 'none';
+  $('adminSubSwitcher').style.display = 'flex';
+  ADMIN_MENUS.forEach(m => {
+    $('admin-sub-' + m.key).style.display = m.key === key ? 'block' : 'none';
+    $('btnAdminSub-' + m.key).classList.toggle('active', m.key === key);
+  });
+  const btn = $('btnAdminSub-' + key);
+  const sc = btn ? btn.parentElement : null;
+  if (sc) sc.scrollLeft = Math.max(0, btn.offsetLeft - sc.offsetLeft - (sc.clientWidth - btn.offsetWidth) / 2);
+  if (key === 'lfl' && typeof window.renderLflAdminList === 'function') window.renderLflAdminList(false);
+  if (key === 'akun') refreshUserList();
+  window.scrollTo({ top: 0 });
+};
 
   </script>
 </body>
