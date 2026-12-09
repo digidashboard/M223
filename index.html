@@ -1569,6 +1569,10 @@ window.DigimapLogic = (function () {
     .profil-logout { width:100%; margin-top:6px; background:#FDECEC; color:var(--accent-red); border:1px solid #F5C6C8; padding:13px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
     .profil-logout .ic { margin-right:0; }
     @media (min-width:1024px) { #tab-profil #profilBody { max-width:560px; margin:0 auto; } }
+    body.fb-staff #sub-jadwal .btn-add-link, body.fb-staff #sub-biodata .btn-add-link,
+    body.fb-staff .btn-add-note-right, body.fb-staff #biodataListContainer .btn-del-custom { display:none !important; }
+    body.fb-staff .btn-active-note-right { pointer-events:none; }
+    .profil-note { margin-top:10px; font-size:11.5px; color:var(--text-muted); line-height:1.5; text-align:center; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6769,6 +6773,10 @@ async function refreshUserList() {
     const bioOpts = (sel) => '<option value="">Biodata: belum dipilih</option>' + bios.map(b => `<option value="${esc(b.id)}" ${b.id === sel ? 'selected' : ''}>Biodata: ${esc(b.name)}</option>`).join('');
     $('fbUserList').innerHTML = list.length ? list.map(u => {
       const auto = findBioFor(bios, u.bioId, u.name);
+      if (auto && !u.bioId) {
+        setDoc(doc(db, 'users', u.id), { bioId: auto.id }, { merge: true }).catch(() => {});
+        if (u.id === ME.uid) ME.bioId = auto.id;
+      }
       return `
       <div class="fb-user-row fb-user-row-wrap"><div class="fb-user-main"><div><b>${esc(u.name || '-')}</b><small>${esc(u.username || '')} · ${u.role === 'admin' ? 'Admin' : 'Staf'}</small></div>
       ${u.id === ME.uid ? '<small style="color:var(--text-muted)">Kamu</small>' : `<button type="button" class="lfl-del" data-uid="${esc(u.id)}">Cabut Akses</button>`}</div>
@@ -6949,8 +6957,10 @@ function buildProfileTab() {
   const origRenderBio = window.renderBiodata;
   window.renderBiodata = function () {
     origRenderBio.apply(this, arguments);
+    applyBiodataPermissions();
     if ($('tab-profil') && $('tab-profil').classList.contains('active')) renderProfile();
   };
+  installPermissionGuards();
 }
 
 function hitungMasaKerja(joinIso) {
@@ -7006,9 +7016,9 @@ function renderProfile() {
         ${row('Ukuran Baju', b.shirt)}
         ${row('Alamat', b.address)}
       </div>
-      <div class="form-actions">
+      ${canEditBio(b.id) ? `<div class="form-actions">
         <button type="button" class="btn-copy-link" onclick="openEditBiodataModal('${esc(b.id)}')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg> Edit Biodata</button>
-      </div>
+      </div>` : `<div class="profil-note">Biodata ini belum disambungkan ke akunmu, jadi belum bisa diedit. Minta admin menyambungkannya di menu Akun Pengguna.</div>`}
     </div>` : `
     <div class="section-title">Biodata</div>
     <div class="card" style="text-align:center; padding:24px 18px;">
@@ -7037,6 +7047,38 @@ window.profilGantiPassword = async function () {
   setStatus('profPwStatus', !!r.success, r.message);
   if (r.success) { $('profOldPw').value = ''; $('profNewPw').value = ''; }
 };
+
+
+// =========================================================
+// HAK AKSES: jadwal hanya admin, biodata hanya pemiliknya
+// =========================================================
+function canEditBio(id) { return isAdmin() || (!!ME && !!ME.bioId && ME.bioId === id); }
+
+function applyBiodataPermissions() {
+  if (isAdmin()) return;
+  document.querySelectorAll('#biodataListContainer button[onclick^="openEditBiodataModal"]').forEach(btn => {
+    const m = (btn.getAttribute('onclick') || '').match(/openEditBiodataModal\('(.*)'\)/);
+    const id = m ? m[1].replace(/\\'/g, "'") : '';
+    if (!canEditBio(id)) btn.style.display = 'none';
+  });
+}
+
+function installPermissionGuards() {
+  const deny = (msg) => { if (typeof showLinkToast === 'function') showLinkToast(msg); };
+  const wrap = (name, check, msg) => {
+    const orig = window[name];
+    if (typeof orig !== 'function') return;
+    window[name] = function () {
+      if (!check.apply(this, arguments)) { deny(msg); return; }
+      return orig.apply(this, arguments);
+    };
+  };
+  wrap('openBulkMatrixModal', () => isAdmin(), 'Jadwal hanya bisa diubah admin');
+  wrap('openStaffNoteModal', () => isAdmin(), 'Catatan jadwal hanya bisa diubah admin');
+  wrap('openAddBiodataModal', () => isAdmin(), 'Biodata baru hanya bisa ditambah admin');
+  wrap('deleteBiodata', () => isAdmin(), 'Biodata hanya bisa dihapus admin');
+  wrap('openEditBiodataModal', (id) => canEditBio(String(id)), 'Kamu hanya bisa mengedit biodata milikmu sendiri');
+}
 
   </script>
 </body>
