@@ -1702,6 +1702,54 @@ window.DigimapLogic = (function () {
     .pf-photo-overlay.open { display:flex; animation:fadeIn .2s ease; }
     .pf-photo-overlay img { max-width:min(92vw, 560px); max-height:82vh; border-radius:18px; object-fit:contain; box-shadow:0 20px 50px rgba(0,0,0,.4); cursor:default; }
     .pf-photo-close { position:absolute; top:16px; right:16px; width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,.16); color:#FFF; font-size:16px; cursor:pointer; }
+    /* ===== Biodata v2 ===== */
+    .bio2-summary { display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); padding:12px 6px; margin-bottom:12px; box-shadow:var(--shadow-soft); }
+    .bio2-stat { text-align:center; display:flex; flex-direction:column; gap:2px; }
+    .bio2-stat + .bio2-stat { border-left:1px solid var(--border); }
+    .bio2-stat b { font-size:16px; font-weight:700; color:var(--text-main); font-variant-numeric:tabular-nums; }
+    .bio2-stat span { font-size:10.5px; color:var(--text-muted); font-weight:500; line-height:1.25; }
+    .bio2-bday { display:flex; align-items:center; gap:12px; background:linear-gradient(135deg, #FFF7E0, #FFE9C2); border:1px solid #F6D58A; border-radius:var(--radius-large); padding:12px 14px; margin-bottom:10px; }
+    .bio2-bday-txt { flex:1; min-width:0; }
+    .bio2-bday-title { display:flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:#8A5A00; }
+    .bio2-bday-title .ic { margin:0; width:14px; height:14px; }
+    .bio2-bday-name { font-size:15px; font-weight:600; margin-top:1px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .bio2-bday-btn { display:inline-flex; align-items:center; gap:5px; background:#1FA855; color:#FFF; text-decoration:none; font-size:12px; font-weight:600; padding:8px 12px; border-radius:10px; white-space:nowrap; }
+    .bio2-bday-btn .ic { margin:0; width:14px; height:14px; }
+    .bio2-list { display:flex; flex-direction:column; gap:8px; }
+    .bio2-card { display:flex; align-items:center; gap:12px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-medium); padding:12px 12px 12px 14px; box-shadow:var(--shadow-soft); cursor:pointer; transition:transform .12s, border-color .15s; }
+    .bio2-card:active { transform:scale(.99); border-color:var(--primary); }
+    .bio2-av { border-radius:50%; object-fit:cover; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-weight:700; border:2px solid #FFF; box-shadow:0 1px 4px rgba(16,24,40,.12); }
+    img.bio2-av { cursor:zoom-in; }
+    .bio2-main { flex:1; min-width:0; }
+    .bio2-name { font-size:15px; font-weight:600; line-height:1.3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .bio2-tags { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+    .bio2-tb { font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:8px; }
+    .tb-new { background:#DCFCE7; color:#15803D; }
+    .tb-1 { background:#E0E7FF; color:#4338CA; }
+    .tb-3 { background:#EDE9FE; color:#6D28D9; }
+    .tb-5 { background:#FEF3C7; color:#A86B00; }
+    .bio2-sub { font-size:11.5px; color:var(--text-muted); margin-top:4px; }
+    .bio2-wa { width:40px; height:40px; border-radius:12px; background:#E7F8EE; color:#1FA855; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+    .bio2-wa .ic { margin:0; width:18px; height:18px; }
+    .bio2-sheet-ov { position:fixed; inset:0; z-index:1300; background:rgba(20,28,40,.45); display:none; align-items:flex-end; justify-content:center; }
+    .bio2-sheet-ov.open { display:flex; }
+    .bio2-sheet { width:100%; max-width:520px; max-height:88vh; overflow-y:auto; background:var(--card-bg); border-radius:22px 22px 0 0; padding:8px 18px calc(18px + env(safe-area-inset-bottom)); animation:bioSheetUp .24s cubic-bezier(.16,1,.3,1); }
+    @keyframes bioSheetUp { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
+    .bio2-grab { width:40px; height:4px; border-radius:4px; background:#D5DBE3; margin:4px auto 14px; }
+    .bio2-sheet-head { text-align:center; display:flex; flex-direction:column; align-items:center; }
+    .bio2-sheet-head .bio2-av { margin-bottom:10px; }
+    .bio2-sheet-name { font-size:19px; font-weight:600; margin-bottom:6px; }
+    .bio2-sheet-rows { margin-top:12px; border-top:1px solid #F0F2F6; }
+    .bio2-sheet-rows .pf-row:last-child { border-bottom:none; }
+    .bio2-sheet-actions { display:flex; gap:8px; margin-top:12px; }
+    .bio2-sheet-actions .btn-wa-link, .bio2-sheet-actions .btn-copy-link { padding:12px; }
+    .bio2-sheet-actions .btn-del-custom { padding:0 14px; }
+    @media (min-width:1024px) {
+      .bio2-sheet-ov { align-items:center; }
+      .bio2-sheet { border-radius:22px; }
+      #biodataListContainer { display:block !important; }
+      #sub-biodata { max-width:760px; margin:0 auto; }
+    }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -7138,8 +7186,7 @@ function buildProfileTab() {
   // Setelah biodata dimuat ulang atau diedit, perbarui halaman profil juga
   const origRenderBio = window.renderBiodata;
   window.renderBiodata = function () {
-    origRenderBio.apply(this, arguments);
-    applyBiodataPermissions();
+    renderBiodataV2();
     if ($('tab-profil') && $('tab-profil').classList.contains('active')) renderProfile();
   };
   installPermissionGuards();
@@ -7294,8 +7341,11 @@ window.pfTogglePw = function () {
   if (a) a.style.transform = open ? 'rotate(90deg)' : '';
 };
 
-window.pfOpenPhoto = function () {
-  if (!pfPhotoSrc) return;
+window.pfOpenPhoto = function () { openPhotoPreview(pfPhotoSrc, pfPhotoId); };
+
+function openPhotoPreview(src, bioId) {
+  if (!src) return;
+  pfPhotoSrc = src; pfPhotoId = bioId || '';
   let ov = $('pfPhotoOverlay');
   if (!ov) {
     ov = document.createElement('div');
@@ -7315,7 +7365,7 @@ window.pfOpenPhoto = function () {
       if (snap.exists() && snap.data().hd && pfPhotoId === wantId && ov.classList.contains('open')) imgEl.src = snap.data().hd;
     }).catch(() => {});
   }
-};
+}
 
 async function fillProfileExtras(token, b) {
   // ---- Performa bulan ini ----
@@ -7508,6 +7558,228 @@ async function applySalesReturn(retRows, skuMap, opts) {
   if (res.matched < res.total) txt += '. Nota yang tidak ditemukan dicatat di tanggal retur';
   return txt;
 }
+
+
+// =========================================================
+// BIODATA TIM v2: kartu ringkas, detail di lembar bawah,
+// ringkasan tim, sorotan ulang tahun, filter jabatan, badge masa kerja
+// =========================================================
+let bioRoleFilter = 'Semua';
+const AVATAR_COLORS = [['#DBEAFE', '#1D4ED8'], ['#DCFCE7', '#15803D'], ['#FEF3C7', '#B45309'], ['#EDE9FE', '#6D28D9'], ['#FFE4E6', '#BE123C'], ['#CFFAFE', '#0E7490'], ['#FCE7F3', '#BE185D'], ['#E0E7FF', '#4338CA']];
+function avatarColor(name) {
+  let h = 0; String(name || '').split('').forEach(c => { h = (h * 31 + c.charCodeAt(0)) >>> 0; });
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+function bulanKerja(joinIso) {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(joinIso || '')) return -1;
+  const [y, m, d] = joinIso.slice(0, 10).split('-').map(Number);
+  const now = new Date();
+  return (now.getFullYear() - y) * 12 + (now.getMonth() + 1 - m) - (now.getDate() < d ? 1 : 0);
+}
+function tenureBadge(months) {
+  if (months < 0) return null;
+  if (months < 3) return { t: 'Baru', c: 'tb-new' };
+  if (months >= 60) return { t: '5 Tahun+', c: 'tb-5' };
+  if (months >= 36) return { t: '3 Tahun+', c: 'tb-3' };
+  if (months >= 12) return { t: '1 Tahun+', c: 'tb-1' };
+  return null;
+}
+function bioAvatarHtml(b, size) {
+  if (b.photo) return `<img src="${esc(b.photo)}" class="bio2-av" style="width:${size}px;height:${size}px;" data-photo="${esc(b.id)}" alt="">`;
+  const [bg, fg] = avatarColor(b.name);
+  const ini = typeof getInitials === 'function' ? getInitials(b.name) : String(b.name || '?').slice(0, 2).toUpperCase();
+  return `<div class="bio2-av bio2-av-ini" style="width:${size}px;height:${size}px;background:${bg};color:${fg};font-size:${Math.round(size * 0.36)}px;">${esc(ini)}</div>`;
+}
+function waLink(wa, text) {
+  const href = typeof formatWaHref === 'function' ? formatWaHref(wa) : '';
+  if (!href) return '';
+  return text ? href + '?text=' + encodeURIComponent(text) : href;
+}
+const WA_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+const CAKE_SVG = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><line x1="12" y1="8" x2="12" y2="21"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 4.8 0 0 1 12 8a4.8 4.8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></svg>';
+
+function ensureRoleChips() {
+  if ($('bioRoleChips')) return $('bioRoleChips');
+  const search = $('bioSearchInput');
+  if (!search) return null;
+  const wrap = search.closest('.dropdown-container');
+  const chips = document.createElement('div');
+  chips.id = 'bioRoleChips';
+  chips.className = 'chip-row';
+  chips.addEventListener('click', e => {
+    const b = e.target.closest('button[data-role]');
+    if (!b) return;
+    bioRoleFilter = b.dataset.role;
+    renderBiodataV2();
+  });
+  wrap.parentNode.insertBefore(chips, wrap.nextSibling);
+  return chips;
+}
+
+function renderBiodataV2() {
+  const cont = $('biodataListContainer');
+  if (!cont) return;
+  const all = (typeof allBiodataList !== 'undefined' && Array.isArray(allBiodataList)) ? allBiodataList : [];
+  const q = (($('bioSearchInput') || {}).value || '').toLowerCase().trim();
+
+  // Chip jabatan
+  const roles = Array.from(new Set(all.map(b => String(b.role || '').trim()).filter(Boolean))).sort();
+  if (bioRoleFilter !== 'Semua' && roles.indexOf(bioRoleFilter) === -1) bioRoleFilter = 'Semua';
+  const chips = ensureRoleChips();
+  if (chips) {
+    chips.style.display = roles.length > 1 ? '' : 'none';
+    chips.innerHTML = ['Semua'].concat(roles).map(r => `<button type="button" class="chip-btn ${r === bioRoleFilter ? 'active' : ''}" data-role="${esc(r)}">${esc(r)}</button>`).join('');
+  }
+
+  const list = all.filter(b => {
+    const n = String(b.name || '').toLowerCase(), r = String(b.role || '').toLowerCase(), nik = String(b.nik || '').toLowerCase();
+    const okQ = !q || n.includes(q) || r.includes(q) || nik.includes(q);
+    const okR = bioRoleFilter === 'Semua' || String(b.role || '').trim() === bioRoleFilter;
+    return okQ && okR;
+  });
+
+  if (!all.length) {
+    cont.innerHTML = isBiodataLoading
+      ? ProgressLoader.inline('Memuat biodata tim...')
+      : `<div class="card" style="text-align:center; padding:32px 20px;"><div style="font-weight:700; margin-bottom:4px;">Belum ada data profil</div><div style="font-size:12px; color:var(--text-muted);">Klik <b>+ Tambah</b> di atas untuk menambahkan anggota tim.</div></div>`;
+    return;
+  }
+
+  // Ringkasan tim
+  const tenures = all.map(b => bulanKerja(b.joinDate)).filter(m => m >= 0);
+  const avgYears = tenures.length ? (tenures.reduce((a, c) => a + c, 0) / tenures.length / 12) : 0;
+  const thisMonth = new Date().getMonth() + 1;
+  const bdayMonth = all.filter(b => /^\d{4}-\d{2}-\d{2}/.test(b.dob || '') && Number(b.dob.slice(5, 7)) === thisMonth);
+  const summary = `
+    <div class="bio2-summary">
+      <div class="bio2-stat"><b>${all.length}</b><span>Anggota</span></div>
+      <div class="bio2-stat"><b>${roles.length || '-'}</b><span>Jabatan</span></div>
+      <div class="bio2-stat"><b>${tenures.length ? avgYears.toFixed(1).replace('.', ',') + ' th' : '-'}</b><span>Rata-rata kerja</span></div>
+      <div class="bio2-stat"><b>${bdayMonth.length}</b><span>Ultah bulan ini</span></div>
+    </div>`;
+
+  // Sorotan ulang tahun (7 hari ke depan)
+  const soon = all.map(b => ({ b, info: ulangTahunInfo(b.dob) })).filter(x => x.info && x.info.days <= 7).sort((a, c) => a.info.days - c.info.days);
+  const bdayCards = soon.map(({ b, info }) => {
+    const first = String(b.name || '').split(' ')[0];
+    const msg = info.days === 0
+      ? `Selamat ulang tahun, ${first}! Semoga sehat selalu, makin sukses, dan target bulan ini tembus. 🎉`
+      : `Halo ${first}, sebentar lagi ulang tahun nih! Semoga sehat selalu dan makin sukses. 🎉`;
+    const href = waLink(b.wa, msg);
+    return `
+      <div class="bio2-bday">
+        ${bioAvatarHtml(b, 46)}
+        <div class="bio2-bday-txt"><div class="bio2-bday-title">${CAKE_SVG}${info.days === 0 ? 'Ulang tahun hari ini!' : 'Ulang tahun ' + info.days + ' hari lagi'}</div><div class="bio2-bday-name">${esc(b.name)}</div></div>
+        ${href ? `<a class="bio2-bday-btn" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${WA_SVG}Ucapkan</a>` : ''}
+      </div>`;
+  }).join('');
+
+  const cards = list.length ? list.map(b => {
+    const months = bulanKerja(b.joinDate);
+    const badge = tenureBadge(months);
+    const masa = months >= 0 ? hitungMasaKerja(b.joinDate) : '';
+    const href = waLink(b.wa);
+    return `
+      <div class="bio2-card" data-bio="${esc(b.id)}" role="button" tabindex="0">
+        ${bioAvatarHtml(b, 54)}
+        <div class="bio2-main">
+          <div class="bio2-name">${esc(b.name || '-')}</div>
+          <div class="bio2-tags">
+            <span class="bio-role-badge">${esc(b.role || 'Staff Toko')}</span>
+            ${badge ? `<span class="bio2-tb ${badge.c}">${badge.t}</span>` : ''}
+          </div>
+          ${masa ? `<div class="bio2-sub">Masa kerja ${esc(masa)}</div>` : ''}
+        </div>
+        ${href ? `<a class="bio2-wa" href="${esc(href)}" target="_blank" rel="noopener noreferrer" title="Chat WA" data-stop="1">${WA_SVG}</a>` : ''}
+      </div>`;
+  }).join('') : `<div class="card" style="text-align:center; padding:24px 18px; color:var(--text-muted); font-size:13px;">Tidak ada anggota yang cocok.</div>`;
+
+  cont.innerHTML = summary + bdayCards + `<div class="bio2-list">${cards}</div>`;
+
+  if (!cont.dataset.bio2) {
+    cont.dataset.bio2 = '1';
+    cont.addEventListener('click', e => {
+      if (e.target.closest('[data-stop]') || e.target.closest('a')) return;
+      const ph = e.target.closest('[data-photo]');
+      if (ph) { const b = findBio(ph.dataset.photo); if (b) { e.stopPropagation(); openPhotoPreview(b.photo, b.id); } return; }
+      const card = e.target.closest('[data-bio]');
+      if (card) openBioSheet(card.dataset.bio);
+    });
+    cont.addEventListener('keydown', e => {
+      if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-bio]')) { e.preventDefault(); openBioSheet(e.target.dataset.bio); }
+    });
+  }
+}
+
+function findBio(id) {
+  const all = (typeof allBiodataList !== 'undefined' && Array.isArray(allBiodataList)) ? allBiodataList : [];
+  return all.find(b => String(b.id) === String(id));
+}
+
+function openBioSheet(id) {
+  const b = findBio(id);
+  if (!b) return;
+  let ov = $('bioSheet');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'bioSheet';
+    ov.className = 'bio2-sheet-ov';
+    ov.innerHTML = '<div class="bio2-sheet"><div class="bio2-grab"></div><div id="bioSheetBody"></div></div>';
+    ov.addEventListener('click', e => { if (e.target === ov) closeBioSheet(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeBioSheet(); });
+    document.body.appendChild(ov);
+  }
+  const months = bulanKerja(b.joinDate);
+  const badge = tenureBadge(months);
+  const masa = months >= 0 ? hitungMasaKerja(b.joinDate) : '';
+  const bday = ulangTahunInfo(b.dob);
+  const href = waLink(b.wa);
+  const I = {
+    nik: '<svg class="ic" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><line x1="13" y1="10" x2="18" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/></svg>',
+    cal: '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    shirt: '<svg class="ic" viewBox="0 0 24 24"><path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>',
+    pin: '<svg class="ic" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>'
+  };
+  const row = (ic, lbl, val, link) => `<div class="pf-row"><span class="pf-row-ic">${ic}</span><span class="pf-row-lbl">${lbl}</span><span class="pf-row-val">${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(val)}</a>` : esc(val || '-')}</span></div>`;
+  $('bioSheetBody').innerHTML = `
+    <div class="bio2-sheet-head">
+      ${b.photo ? `<button type="button" class="pf-avatar-btn" data-sheet-photo="1">${bioAvatarHtml(b, 96)}</button>` : bioAvatarHtml(b, 96)}
+      <div class="bio2-sheet-name">${esc(b.name || '-')}</div>
+      <div class="bio2-tags" style="justify-content:center;">
+        <span class="bio-role-badge">${esc(b.role || 'Staff Toko')}</span>
+        ${badge ? `<span class="bio2-tb ${badge.c}">${badge.t}</span>` : ''}
+      </div>
+      <div class="pf-chips" style="margin-top:10px;">
+        ${masa ? `<span class="pf-chip">${esc(masa)}</span>` : ''}
+        ${bday ? `<span class="pf-chip ${bday.days <= 7 ? 'pf-chip-hot' : ''}">${CAKE_SVG}${esc(bday.text)}</span>` : ''}
+      </div>
+    </div>
+    <div class="bio2-sheet-rows">
+      ${row(I.nik, 'NIK', b.nik)}
+      ${row(I.cal, 'Tgl Masuk', b.joinDate ? tglIndo(b.joinDate) : '-')}
+      ${row(WA_SVG, 'WhatsApp', b.wa, href)}
+      ${row(CAKE_SVG, 'Tanggal Lahir', b.dob ? tglIndo(b.dob) : '-')}
+      ${row(I.shirt, 'Ukuran Baju', b.shirt)}
+      ${row(I.pin, 'Alamat', b.address)}
+    </div>
+    <div class="bio2-sheet-actions">
+      ${href ? `<a class="btn-wa-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${WA_SVG} Chat WA</a>` : ''}
+      ${canEditBio(b.id) ? `<button type="button" class="btn-copy-link" data-act="edit">Edit Biodata</button>` : ''}
+      ${(isAdmin() || isDemo()) ? `<button type="button" class="btn-del-custom" data-act="del" title="Hapus"><svg class="ic" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>` : ''}
+    </div>`;
+  const body = $('bioSheetBody');
+  body.querySelectorAll('[data-sheet-photo]').forEach(el => el.addEventListener('click', () => openPhotoPreview(b.photo, b.id)));
+  const ed = body.querySelector('[data-act="edit"]');
+  if (ed) ed.addEventListener('click', () => { closeBioSheet(); openEditBiodataModal(b.id); });
+  const del = body.querySelector('[data-act="del"]');
+  if (del) del.addEventListener('click', () => {
+    if (isDemo()) { deleteBiodata(b.id); return; }
+    if (!confirm('Hapus biodata ' + (b.name || '') + '?')) return;
+    closeBioSheet(); deleteBiodata(b.id);
+  });
+  ov.classList.add('open');
+}
+function closeBioSheet() { const ov = $('bioSheet'); if (ov) ov.classList.remove('open'); }
 
   </script>
 </body>
