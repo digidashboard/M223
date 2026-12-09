@@ -1573,6 +1573,8 @@ window.DigimapLogic = (function () {
     body.fb-staff .btn-add-note-right, body.fb-staff #biodataListContainer .btn-del-custom { display:none !important; }
     body.fb-staff .btn-active-note-right { pointer-events:none; }
     .profil-note { margin-top:10px; font-size:11.5px; color:var(--text-muted); line-height:1.5; text-align:center; }
+    .fb-demo-note { font-size:12px; color:var(--text-muted); background:var(--surface-2); border:1px dashed var(--border); border-radius:10px; padding:12px; text-align:center; line-height:1.5; }
+    body.fb-demo #inputPin, body.fb-demo #bonusStaffSelect, body.fb-demo #bonusStaffSelect + .m-select { display:none !important; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6179,6 +6181,8 @@ try {
 
 let ME = null; // { uid, name, staffKey, role, username }
 const isAdmin = () => !!ME && ME.role === 'admin';
+const isDemo = () => !!ME && ME.role === 'demo';
+const canSeeAdmin = () => isAdmin() || isDemo();
 
 // ---------- LOGIN ----------
 function usernameToEmail(u) {
@@ -6239,15 +6243,16 @@ onAuthStateChanged(auth, async (user) => {
 function applyRoleUi() {
   // Tab Admin hanya untuk admin
   const btnAdmin = $('btnTabUpload');
-  if (btnAdmin) btnAdmin.style.display = isAdmin() ? '' : 'none';
-  if (!isAdmin() && $('tab-upload') && $('tab-upload').classList.contains('active')) window.switchTab('dashboard');
+  if (btnAdmin) btnAdmin.style.display = canSeeAdmin() ? '' : 'none';
+  if (!canSeeAdmin() && $('tab-upload') && $('tab-upload').classList.contains('active')) window.switchTab('dashboard');
 
   // Slip gaji: tanpa PIN. Staf melihat miliknya sendiri, admin bisa memilih nama.
   const pinInp = $('inputPin'); if (pinInp) pinInp.style.display = 'none';
   // Staf biasa: pilihan nama disembunyikan (lewat CSS body.fb-staff)
-  document.body.classList.toggle('fb-staff', !isAdmin());
+  document.body.classList.toggle('fb-staff', ME.role === 'staff' || !ME.role);
+  document.body.classList.toggle('fb-demo', isDemo());
   const authP = document.querySelector('#authBox p');
-  if (authP) authP.textContent = isAdmin() ? 'Pilih nama staf untuk melihat estimasi take home pay bulan ini.' : ('Masuk sebagai ' + ME.name + '. Lihat estimasi take home pay bulan ini.');
+  if (authP) authP.textContent = isDemo() ? 'Slip gaji disembunyikan dalam mode demo.' : isAdmin() ? 'Pilih nama staf untuk melihat estimasi take home pay bulan ini.' : ('Masuk sebagai ' + ME.name + '. Lihat estimasi take home pay bulan ini.');
   const btnUnlock = $('btnUnlock'); if (btnUnlock) btnUnlock.textContent = isAdmin() ? 'Lihat Slip Gaji' : 'Lihat Slip Gaji Saya';
 
   // Ganti PIN -> Ganti Password
@@ -6261,7 +6266,9 @@ function applyRoleUi() {
   }
 
   buildProfileTab();
-  if (isAdmin()) buildAdminPanel();
+  if (canSeeAdmin()) buildAdminPanel();
+  if (isDemo()) installDemoGuards();
+  if (isAdmin()) syncBiodataPublic();
 }
 
 // =========================================================
@@ -6465,10 +6472,17 @@ const handlers = {
   async editLink(p) { return saveLink(p, false); },
   async deleteLink(p) { await deleteDoc(doc(db, 'links', String(p.id))); return { success: true, message: 'Link berhasil dihapus!' }; },
 
-  async getBiodata() { return { success: true, biodata: await listCollection('biodata') }; },
+  async getBiodata() {
+    if (isDemo()) {
+      // Akun demo hanya membaca versi publik: nama, jabatan, tanggal masuk
+      const list = await listCollection('biodataPublic');
+      return { success: true, biodata: list.map(b => ({ id: b.id, name: b.name || '', role: b.role || '', joinDate: b.joinDate || '', nik: '••••••••', wa: '••••', dob: '', shirt: '•', address: 'Disembunyikan (mode demo)', photo: '' })) };
+    }
+    return { success: true, biodata: await listCollection('biodata') };
+  },
   async addBiodata(p) { return saveBio(p, true); },
   async editBiodata(p) { return saveBio(p, false); },
-  async deleteBiodata(p) { await deleteDoc(doc(db, 'biodata', String(p.id))); return { success: true, message: 'Biodata berhasil dihapus!' }; },
+  async deleteBiodata(p) { await deleteDoc(doc(db, 'biodata', String(p.id))); await deleteDoc(doc(db, 'biodataPublic', String(p.id))).catch(() => {}); return { success: true, message: 'Biodata berhasil dihapus!' }; },
 
   async getSchedule(p) {
     const start = p.startDate || '0000', end = p.endDate || '9999';
@@ -6586,10 +6600,13 @@ async function saveBio(p, isNew) {
     dob: p.dob || '', shirt: p.shirt || '', address: p.address || '', photo: p.photo || '',
     createdAt: (prev && prev.exists() && prev.data().createdAt) || tsNow()
   });
+  await setDoc(doc(db, 'biodataPublic', id), publicBio(p, (prev && prev.exists() && prev.data().createdAt) || tsNow())).catch(() => {});
   return { success: true, id, message: 'Biodata berhasil disimpan!' };
 }
 
+const WRITE_ACTIONS = ['addLink', 'editLink', 'deleteLink', 'addBiodata', 'editBiodata', 'deleteBiodata', 'saveScheduleBatch', 'syncExcel', 'uploadData', 'syncExcelLfl', 'deleteLflMonth', 'updatePin', 'getBonus'];
 async function handleApi(action, params) {
+  if (isDemo() && WRITE_ACTIONS.indexOf(action) !== -1) return { success: false, status: 'error', message: 'Mode demo: hanya bisa melihat.' };
   const h = handlers[action];
   if (!h) return { success: false, message: 'Endpoint tidak valid: ' + action };
   return await h(params || {});
@@ -6665,7 +6682,7 @@ function buildAdminPanel() {
         <div><label>Password Awal</label><input type="text" id="fbUsPass" placeholder="min 6 karakter"></div>
       </div>
       <label>Peran</label>
-      <select id="fbUsRole"><option value="staff">Staf</option><option value="admin">Admin</option></select>
+      <select id="fbUsRole"><option value="staff">Staf</option><option value="admin">Admin</option><option value="demo">Demo (hanya lihat)</option></select>
       <button class="btn-primary" id="fbUsCreate">Buat Akun</button>
       <div class="fb-status" id="fbUsStatus"></div>
     </div></div>`;
@@ -6740,6 +6757,12 @@ function addTunjRow(name, amount) {
   $('fbBnTunj').appendChild(div);
 }
 async function loadBonusForm() {
+  if (isDemo()) {
+    $('fbBnPokok').value = '•••••••';
+    $('fbBnFlat').innerHTML = '<div class="fb-demo-note" style="grid-column:1/-1;">Angka insentif & gaji disembunyikan dalam mode demo.</div>';
+    $('fbBnAcc').innerHTML = ''; $('fbBnProt').innerHTML = ''; $('fbBnTunj').innerHTML = '';
+    return;
+  }
   const cfg = await getBonusCfg();
   $('fbBnPokok').value = fmt(cfg.gajiPokok);
   $('fbBnFlat').innerHTML = L.FLAT_ORDER.map(k => `<div><label style="margin-top:4px;">${FLAT_LABEL[k]}</label><input type="text" inputmode="numeric" data-flat="${esc(k)}" value="${(cfg.flat || {})[k] ? fmt(cfg.flat[k]) : ''}"></div>`).join('');
@@ -6768,6 +6791,7 @@ async function saveBonusForm() {
 }
 
 async function refreshUserList() {
+  if (isDemo()) { $('fbUserList').innerHTML = '<div class="fb-demo-note">Daftar akun disembunyikan dalam mode demo.</div>'; return; }
   try {
     const [list, bios] = await Promise.all([listCollection('users'), listCollection('biodata')]);
     const bioOpts = (sel) => '<option value="">Biodata: belum dipilih</option>' + bios.map(b => `<option value="${esc(b.id)}" ${b.id === sel ? 'selected' : ''}>Biodata: ${esc(b.name)}</option>`).join('');
@@ -6778,7 +6802,7 @@ async function refreshUserList() {
         if (u.id === ME.uid) ME.bioId = auto.id;
       }
       return `
-      <div class="fb-user-row fb-user-row-wrap"><div class="fb-user-main"><div><b>${esc(u.name || '-')}</b><small>${esc(u.username || '')} · ${u.role === 'admin' ? 'Admin' : 'Staf'}</small></div>
+      <div class="fb-user-row fb-user-row-wrap"><div class="fb-user-main"><div><b>${esc(u.name || '-')}</b><small>${esc(u.username || '')} · ${u.role === 'admin' ? 'Admin' : (u.role === 'demo' ? 'Demo' : 'Staf')}</small></div>
       ${u.id === ME.uid ? '<small style="color:var(--text-muted)">Kamu</small>' : `<button type="button" class="lfl-del" data-uid="${esc(u.id)}">Cabut Akses</button>`}</div>
       <select class="fb-bio-link" data-uid="${esc(u.id)}">${bioOpts(auto ? auto.id : '')}</select></div>`;
     }).join('')
@@ -6993,6 +7017,23 @@ function renderProfile() {
   const masa = b ? hitungMasaKerja(b.joinDate) : '';
   const row = (lbl, val) => `<div class="bio-row"><span class="bio-lbl">${lbl}</span><span class="bio-val">${esc(val || '-')}</span></div>`;
 
+  if (isDemo()) {
+    body.innerHTML = `
+    <div class="profil-hero">
+      <div class="profil-avatar">${esc(initials)}</div>
+      <div class="profil-name">${esc(ME.name || 'Akun Demo')}</div>
+      <div class="bio-badges" style="justify-content:center;"><span class="bio-bday-badge">Mode Demo</span></div>
+      <div class="profil-user">@${esc(ME.username || '-')}</div>
+    </div>
+    <div class="card" style="text-align:center; padding:20px 18px; margin-top:14px;">
+      <div style="font-weight:600; margin-bottom:4px;">Hanya bisa melihat</div>
+      <div style="font-size:12px; color:var(--text-muted); line-height:1.5;">Akun ini untuk mencoba tampilan portal. Semua tombol simpan, ubah, dan hapus tidak aktif, dan data pribadi tim disembunyikan.</div>
+    </div>
+    <button type="button" class="profil-logout" onclick="fbLogout()">
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg> Keluar dari Akun
+    </button>`;
+    return;
+  }
   body.innerHTML = `
     <div class="profil-hero">
       ${avatar}
@@ -7052,7 +7093,7 @@ window.profilGantiPassword = async function () {
 // =========================================================
 // HAK AKSES: jadwal hanya admin, biodata hanya pemiliknya
 // =========================================================
-function canEditBio(id) { return isAdmin() || (!!ME && !!ME.bioId && ME.bioId === id); }
+function canEditBio(id) { return isAdmin() || isDemo() || (!!ME && !!ME.bioId && ME.bioId === id); }
 
 function applyBiodataPermissions() {
   if (isAdmin()) return;
@@ -7078,6 +7119,45 @@ function installPermissionGuards() {
   wrap('openAddBiodataModal', () => isAdmin(), 'Biodata baru hanya bisa ditambah admin');
   wrap('deleteBiodata', () => isAdmin(), 'Biodata hanya bisa dihapus admin');
   wrap('openEditBiodataModal', (id) => canEditBio(String(id)), 'Kamu hanya bisa mengedit biodata milikmu sendiri');
+}
+
+
+// =========================================================
+// AKUN DEMO: semua tombol yang mengubah data dikunci
+// =========================================================
+function publicBio(p, createdAt) {
+  return { name: p.name || '', role: p.role || '', joinDate: p.joinDate || '', createdAt: createdAt || tsNow() };
+}
+
+// Admin: jaga salinan biodata versi publik (untuk akun demo) tetap sama
+async function syncBiodataPublic() {
+  try {
+    const [full, pub] = await Promise.all([listCollection('biodata'), listCollection('biodataPublic')]);
+    const ids = {}; full.forEach(b => { ids[b.id] = 1; });
+    const ops = [];
+    full.forEach(b => ops.push({ type: 'set', ref: doc(db, 'biodataPublic', b.id), data: publicBio(b, b.createdAt) }));
+    pub.forEach(b => { if (!ids[b.id]) ops.push({ type: 'delete', ref: doc(db, 'biodataPublic', b.id) }); });
+    await commitOps(ops);
+  } catch (e) { console.warn('Sinkron biodata publik gagal:', e); }
+}
+
+let demoGuardsInstalled = false;
+function installDemoGuards() {
+  if (demoGuardsInstalled) return;
+  demoGuardsInstalled = true;
+  const toast = () => { if (typeof showLinkToast === 'function') showLinkToast('Mode demo: hanya bisa melihat'); };
+  const names = ['openAddFormModal', 'openEditFormModal', 'saveNewForm', 'deleteFormLink',
+    'openAddBiodataModal', 'openEditBiodataModal', 'saveBiodata', 'deleteBiodata',
+    'openBulkMatrixModal', 'saveBulkMatrix', 'openStaffNoteModal', 'saveStaffNoteFromModal', 'deleteStaffNoteFromModal',
+    'bukaBrankas', 'gantiPin', 'uploadData', 'uploadLflData', 'deleteLflMonth', 'profilGantiPassword'];
+  names.forEach(n => { if (typeof window[n] === 'function') window[n] = function () { toast(); }; });
+  // Tombol di panel admin tambahan
+  ['fbTgSave', 'fbBnSave', 'fbBnTunjAdd', 'fbUsCreate'].forEach(id => {
+    const el = $(id); if (!el) return;
+    const clone = el.cloneNode(true);
+    clone.addEventListener('click', e => { e.preventDefault(); toast(); });
+    el.parentNode.replaceChild(clone, el);
+  });
 }
 
   </script>
