@@ -5,6 +5,496 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
   <title>Digimap Staff Portal</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    // =========================================================
+    // JEMBATAN API: semua panggilan ke URL Apps Script lama
+    // dialihkan ke Firebase (lihat script module di bawah).
+    // =========================================================
+    (function () {
+      var nativeFetch = window.fetch.bind(window);
+      window.__nativeFetch = nativeFetch;
+      var resolveReady;
+      window.__apiReady = new Promise(function (r) { resolveReady = r; });
+      window.__setApiHandler = function (h) { window.__apiHandler = h; resolveReady(); };
+      window.fetch = async function (input, init) {
+        var url = typeof input === 'string' ? input : ((input && input.url) || '');
+        if (url.indexOf('script.google.com/macros/') === -1) return nativeFetch(input, init);
+        await window.__apiReady;
+        var payload;
+        try {
+          var u = new URL(url);
+          var params = {};
+          u.searchParams.forEach(function (v, k) { params[k] = v; });
+          var isPost = !!(init && String(init.method || 'GET').toUpperCase() === 'POST');
+          var body = isPost ? JSON.parse((init && init.body) || '{}') : null;
+          payload = await window.__apiHandler(isPost ? (body.action || '') : (params.action || 'getDashboard'), isPost ? body : params);
+        } catch (err) {
+          console.error(err);
+          var msg = (err && err.message) || String(err);
+          if (err && err.code === 'permission-denied') msg = 'Akses ditolak. Akunmu tidak punya izin untuk ini.';
+          payload = { success: false, status: 'error', message: msg };
+        }
+        return { ok: true, status: 200, json: async function () { return payload; }, text: async function () { return JSON.stringify(payload); } };
+      };
+    })();
+  </script>
+  <script>
+// =========================================================
+// LOGIKA HITUNG (port dari Code.gs, tanpa Google Sheet)
+// Semua fungsi di sini murni: tidak mengakses database.
+// =========================================================
+window.DigimapLogic = (function () {
+  var CATS = ['iPhone','iPad','Apple Watch','Mac','Proteksi','Halo','Indosat','AirPods','Accessories'];
+  var CAT_DISPLAY_NAME = {'Proteksi': 'Qoala', 'Halo': 'Telkomsel'};
+  function displayName(cat) { return CAT_DISPLAY_NAME[cat] || cat; }
+  var GROUPS = [['Device', ['iPhone','iPad','Apple Watch','Mac'], 60], ['Accessories', ['Accessories','AirPods'], 30], ['VAS', ['Halo','Proteksi','Indosat','XL'], 10]];
+  var FLAT_ORDER = ['Mac','iPhone','iPad','Apple Watch','Halo','AirPods','Indosat'];
+  var EXCLUDED_PRODUCT_KEYWORDS = ['SHOPPING BAG', 'WARRANTY CARD'];
+  var DEVICE_CATS = ['iPhone', 'iPad', 'Apple Watch', 'Mac'];
+
+  function staffKey(name) { return String(name || '').trim().toLowerCase().replace(/\//g, '_'); }
+
+  function mapCategory(brand, rawCat, productName) {
+    var rc = String(rawCat || '').toUpperCase().trim();
+    var pn = String(productName || '').toUpperCase().trim();
+    var accWords = [
+      'CASE', 'COVER', 'BAND', 'STRAP', 'CABLE', 'CHARGER', 'ADAPTER', 'POWER',
+      'SCREEN', 'PROTECTOR', 'KEYBOARD', 'PENCIL', 'FOLIO', 'MOUSE', 'TRACKPAD',
+      'HUB', 'DONGLE', 'BAG', 'SLEEVE', 'OFFICE HOME', 'MOUSEPAD', 'STAND',
+      'DOCK', 'EARPLIPS', 'EAR TIPS', 'AUDIO', 'SPEAKER', 'AIRTAG', 'WALLET', 'LEATHER', 'CLYDE'
+    ];
+    var isAcc = accWords.some(function (w) { return pn.indexOf(w) !== -1; });
+    if (isAcc || rc === 'PROMOTION' || rc === 'ACCESSORIES') return 'Accessories';
+    if (pn.indexOf('AIRPOD') !== -1 && pn.indexOf('CASE') === -1) return 'AirPods';
+    if (pn.indexOf('TELKOMSEL') !== -1 || pn.indexOf('HALO') !== -1 || /(^|[^A-Z])TSL([^A-Z]|$)/.test(pn) || rc === 'TSL') return 'Halo';
+    if (pn.indexOf('INDOSAT') !== -1 || /(^|[^A-Z])IDT([^A-Z]|$)/.test(pn) || rc === 'IDT') return 'Indosat';
+    if (pn.indexOf('XLPRIO') !== -1 || pn.indexOf('XL PRIORITAS') !== -1 || /\bXL\b/.test(pn)) return 'XL';
+    if (pn.indexOf('QOALA') !== -1 || pn.indexOf('PROTECTION') !== -1 || pn.indexOf('PROTEKSI') !== -1) return 'Proteksi';
+    if (pn.indexOf('IPHONE') !== -1 || rc === 'PHONE' || rc === 'SMARTPHONE') return 'iPhone';
+    if (pn.indexOf('MACBOOK') !== -1 || pn.indexOf('IMAC') !== -1 || pn.indexOf('MAC MINI') !== -1 || pn.indexOf('MAC STUDIO') !== -1 || pn.match(/\b(MBA|MBP|MBN)\b/) || rc === 'LAPTOPS' || rc === 'MAC' || rc === 'CPU' || rc === 'DESKTOP') return 'Mac';
+    if (pn.indexOf('IPAD') !== -1 || rc === 'TABLETS' || rc === 'TABLET') return 'iPad';
+    if (pn.indexOf('WATCH') !== -1 || rc === 'WATCH') return 'Apple Watch';
+    return 'Accessories';
+  }
+
+  function tierRate(amount, tiers) {
+    var rate = 0;
+    for (var i = 0; i < tiers.length; i++) { if (amount >= tiers[i][0]) rate = tiers[i][1]; }
+    return rate;
+  }
+
+  function getBonus(category, amount, flatRates, accTiers, protTiers) {
+    if (amount <= 0) return 0;
+    if (category === 'Accessories') return tierRate(amount, accTiers);
+    if (category === 'Proteksi') return tierRate(amount, protTiers);
+    return flatRates[category] || 0;
+  }
+
+  function baseModelName(name) {
+    var n = String(name || '').toUpperCase().trim();
+    var m = n.match(/^(.*?)\s*\d+\s?(GB|TB)\b/);
+    if (m) return m[1].trim();
+    var slashIdx = n.indexOf('/');
+    if (slashIdx !== -1) {
+      var before = n.substring(0, slashIdx).trim();
+      var words = before.split(/\s+/);
+      if (words.length > 1) { words.pop(); return words.join(' '); }
+      return before;
+    }
+    return n;
+  }
+
+  function pad2(n) { return ('0' + n).slice(-2); }
+  function fmtDate(dt) { return pad2(dt.getDate()) + '-' + pad2(dt.getMonth() + 1) + '-' + dt.getFullYear(); }
+  function isoFromDate(dt) { return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate()); }
+
+  // Terima 'dd-mm-yyyy', 'dd/mm/yyyy', 'yyyy-mm-dd' atau Date -> 'yyyy-mm-dd'
+  function toIsoDate(v) {
+    if (!v && v !== 0) return '';
+    if (Object.prototype.toString.call(v) === '[object Date]') return isNaN(v.getTime()) ? '' : isoFromDate(v);
+    var s = String(v).trim();
+    if (s.indexOf('s/d') !== -1) s = s.split('s/d')[0].trim();
+    var m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+    if (m) return m[1] + '-' + pad2(m[2]) + '-' + pad2(m[3]);
+    m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+    if (m) return m[3] + '-' + pad2(m[2]) + '-' + pad2(m[1]);
+    return '';
+  }
+
+  function parseIndonesianNumber(val) {
+    if (typeof val === 'number') return val;
+    if (val === '' || val === null || val === undefined) return NaN;
+    if (Object.prototype.toString.call(val) === '[object Date]') {
+      var ms = val.getTime() - new Date(1899, 11, 30).getTime();
+      return Math.round(ms / 86400000);
+    }
+    var s = String(val).trim();
+    if (/^\d{2}[-\/]\d{2}[-\/]\d{4}$/.test(s)) return NaN;
+    var cleanStr = s.replace(/Rp/gi, '').trim();
+    if (/[a-zA-Z]/.test(cleanStr)) return NaN;
+    var numStr = cleanStr.replace(/[^0-9,\.-]/g, '');
+    if (numStr === '') return NaN;
+    var lastDot = numStr.lastIndexOf('.'), lastComma = numStr.lastIndexOf(',');
+    if (lastComma > lastDot) {
+      numStr = numStr.replace(/\./g, '').replace(/,/g, '.');
+    } else if (lastDot > lastComma && lastComma !== -1) {
+      numStr = numStr.replace(/,/g, '');
+    } else if (lastComma !== -1 && lastDot === -1) {
+      if (numStr.length - lastComma <= 3) numStr = numStr.replace(/,/g, '.'); else numStr = numStr.replace(/,/g, '');
+    } else if (lastDot !== -1 && lastComma === -1) {
+      if (numStr.length - lastDot > 3) numStr = numStr.replace(/\./g, '');
+    }
+    var num = Number(numStr);
+    return isNaN(num) ? NaN : num;
+  }
+
+  // MSR -> { sku: kategori }
+  function buildSkuMap(msrRows) {
+    var skuMap = {};
+    if (!msrRows || msrRows.length < 2) return skuMap;
+    for (var i = 1; i < msrRows.length; i++) {
+      var row = msrRows[i] || [];
+      var a = row[0], d = row[3], f = row[5];
+      if (!f || String(f).indexOf(' / ') === -1) {
+        for (var c = 0; c < row.length; c++) {
+          if (row[c] && String(row[c]).indexOf(' / ') !== -1) { f = row[c]; break; }
+        }
+      }
+      if (!a || (typeof a === 'string' && (a.indexOf('Total For') === 0 || a.indexOf('Grand Total') === 0 || a.indexOf('Page') === 0))) continue;
+      if (!f || String(f).indexOf(' / ') === -1) continue;
+      var parts = String(f).split(' / ');
+      var sku = parts[0].trim();
+      var productName = parts.slice(1).join(' / ').trim();
+      skuMap[sku] = mapCategory(a, d, productName);
+    }
+    return skuMap;
+  }
+
+  // SPW -> array record { date:'yyyy-mm-dd', s, n, p, k, i, a, c }
+  function parseSpw(spwRows, skuMap) {
+    skuMap = skuMap || {};
+    var dateRe = /^\d{2}[-\/]\d{2}[-\/]\d{4}$/;
+    var curDate = null, curStaffId = null, curStaffName = null, curProduct = null, curSku = null;
+    var records = [];
+    for (var rIdx = 0; rIdx < (spwRows || []).length; rIdx++) {
+      var sRow = spwRows[rIdx] || [];
+      var foundDateInRow = false;
+      for (var colIdx = 0; colIdx < 3; colIdx++) {
+        var cellVal = sRow[colIdx];
+        if (cellVal === '' || cellVal === null || cellVal === undefined) continue;
+        if (Object.prototype.toString.call(cellVal) === '[object Date]') {
+          var yr = cellVal.getFullYear();
+          if (yr >= 2015 && yr <= 2035) { curDate = fmtDate(cellVal); foundDateInRow = true; break; }
+        } else {
+          var cellStr = String(cellVal).trim();
+          var dateMatch = cellStr.match(/\b(\d{2}[-\/]\d{2}[-\/]\d{4})\b/);
+          if (dateMatch) {
+            var p = dateMatch[1].split(/[-\/]/);
+            var yrMatch = parseInt(p[2], 10);
+            if (yrMatch >= 2015 && yrMatch <= 2035) { curDate = p[0] + '-' + p[1] + '-' + p[2]; foundDateInRow = true; break; }
+          }
+        }
+      }
+      if (foundDateInRow) continue;
+      var aCell = sRow[0], bCell = sRow[1], cCell = sRow[2];
+      if (aCell === '' || aCell === null || aCell === undefined) continue;
+      var aStr = String(aCell).trim(), bStr = String(bCell === undefined || bCell === null ? '' : bCell).trim(), cStr = String(cCell === undefined || cCell === null ? '' : cCell).trim();
+      if (aStr.indexOf('PASTE') === 0 || aStr.indexOf('Setelah paste') === 0 || aStr.indexOf('Grand Total') === 0 || aStr.indexOf('Page') === 0) continue;
+      if (aStr.indexOf('Total For') === 0) { curStaffId = null; curStaffName = null; curProduct = null; curSku = null; continue; }
+      var staffMatch = aStr.match(/^(\d+)\s*\/\s*(.+)$/);
+      if (staffMatch) { curStaffId = staffMatch[1]; curStaffName = staffMatch[2].trim(); continue; }
+      var aNum = parseIndonesianNumber(aCell);
+      if (isNaN(aNum) && !dateRe.test(aStr)) { curProduct = aStr; curSku = bStr !== '' ? bStr : aStr; continue; }
+      if (!isNaN(aNum)) {
+        var amount = aNum;
+        if (cStr !== '') { var cNum = parseIndonesianNumber(cStr); if (!isNaN(cNum)) amount = cNum; }
+        var prodUpper = String(curProduct || '').toUpperCase();
+        var isExcluded = EXCLUDED_PRODUCT_KEYWORDS.some(function (kw) { return prodUpper.indexOf(kw) !== -1; });
+        if (isExcluded) continue;
+        var category = skuMap[curSku];
+        var smartCat = mapCategory('', '', curProduct + ' ' + curSku);
+        if (['Halo', 'Indosat', 'XL', 'Proteksi'].indexOf(smartCat) !== -1) category = smartCat;
+        else if (smartCat === 'Accessories') category = 'Accessories';
+        else if (!category) category = smartCat;
+        if (DEVICE_CATS.indexOf(category) !== -1 && amount > 0 && amount < 2500000) category = 'Accessories';
+        if (category === 'AirPods' && amount > 0 && amount < 1500000) category = 'Accessories';
+        if (curStaffName && curDate) {
+          records.push({ date: toIsoDate(curDate), s: String(curStaffId || ''), n: curStaffName, p: String(curProduct || ''), k: String(curSku || ''), i: bStr, a: amount, c: category });
+        }
+      }
+    }
+    return records;
+  }
+
+  // Ekspor sheet lama 'Raw Data' / 'Raw Data LFL' (kolom: Tanggal, Staff ID, Nama, Produk, SKU, Invoice, Amount, Kategori)
+  function parseFlatRawSheet(rows) {
+    var out = [];
+    for (var i = 0; i < (rows || []).length; i++) {
+      var r = rows[i] || [];
+      var iso = toIsoDate(r[0]);
+      if (!iso || !r[2]) continue;
+      var amt = parseIndonesianNumber(r[6]);
+      out.push({ date: iso, s: String(r[1] || ''), n: String(r[2]).trim(), p: String(r[3] || '').trim(), k: String(r[4] || '').trim(), i: String(r[5] || '').trim(), a: isNaN(amt) ? 0 : amt, c: String(r[7] || 'Accessories').trim() || 'Accessories' });
+    }
+    return out;
+  }
+
+  // Stock Position -> daftar SOH
+  function parseStock(rows) {
+    var allowedCats = ['iPhone', 'iPad', 'Mac', 'Apple Watch', 'AirPods', 'Accessories'];
+    var temp = {};
+    for (var i = 0; i < (rows || []).length; i++) {
+      var row = rows[i] || [];
+      var colProduct = row[4], rawCat = row[3];
+      if (!colProduct || String(colProduct).indexOf(' / ') === -1) continue;
+      var parts = String(colProduct).split(' / ');
+      var article = parts[0].trim();
+      var description = parts.slice(1).join(' / ').trim();
+      var category = mapCategory('', rawCat, description);
+      if (allowedCats.indexOf(category) === -1) category = 'Accessories';
+      var key = category + '|' + article;
+      if (!temp[key]) temp[key] = { category: category, article: article, description: description, qty: 0 };
+      temp[key].qty += 1;
+    }
+    var list = Object.keys(temp).map(function (k) { return temp[k]; });
+    function normalize(str) {
+      return String(str).toUpperCase().replace(/2TB/g, '9999GB').replace(/1TB/g, '0999GB').replace(/64GB/g, '064GB');
+    }
+    list.sort(function (a, b) {
+      var A = normalize(a.description), B = normalize(b.description);
+      if (A > B) return -1; if (A < B) return 1;
+      return b.qty - a.qty;
+    });
+    return list;
+  }
+
+  function whichGroup(cat) {
+    for (var g = 0; g < GROUPS.length; g++) { if (GROUPS[g][1].indexOf(cat) !== -1) return GROUPS[g][0]; }
+    return null;
+  }
+
+  // Agregasi per staf (sama seperti updateDashboard)
+  function aggregateStaff(rows, bonusCfg) {
+    var staffMap = {}, order = [];
+    var flat = {}, accT = [], protT = [];
+    if (bonusCfg) {
+      flat = bonusCfg.flat || {};
+      accT = (bonusCfg.accTiers || []).map(function (t) { return [Number(t.min) || 0, Number(t.rate) || 0]; });
+      protT = (bonusCfg.protTiers || []).map(function (t) { return [Number(t.min) || 0, Number(t.rate) || 0]; });
+    }
+    var groupSales = { Device: 0, Accessories: 0, VAS: 0 };
+    rows.forEach(function (r) {
+      var key = String(r.n).trim().toUpperCase();
+      if (!staffMap[key]) {
+        var d = { name: String(r.n).trim(), sales: 0, bonus: 0 };
+        CATS.forEach(function (cat) { d['qty_' + cat] = 0; d['sales_' + cat] = 0; });
+        staffMap[key] = d; order.push(key);
+      }
+      var s = staffMap[key];
+      s.sales += r.a;
+      var cat = r.c; if (CATS.indexOf(cat) === -1) cat = 'Accessories';
+      s['qty_' + cat] += 1; s['sales_' + cat] += r.a;
+      if (bonusCfg) s.bonus += getBonus(cat, r.a, flat, accT, protT);
+      var g = whichGroup(cat); if (g) groupSales[g] += r.a;
+    });
+    order.sort(function (a, b) { return staffMap[b].sales - staffMap[a].sales; });
+    return { staffMap: staffMap, order: order, groupSales: groupSales };
+  }
+
+  function computeDashboard(rows, tg) {
+    tg = tg || {};
+    var tStaff = tg.staff || {};
+    var agg = aggregateStaff(rows, null);
+    var grandSales = 0, totalPoin = 0;
+    var gTarget = { Device: Number(tg.device) || 0, Accessories: Number(tg.acc) || 0, VAS: Number(tg.vas) || 0 };
+    GROUPS.forEach(function (gr) {
+      var t = gTarget[gr[0]], s = agg.groupSales[gr[0]];
+      if (t > 0) totalPoin += gr[2] * Math.min(s / t, 1);
+    });
+    var staffList = agg.order.map(function (key, i) {
+      var s = agg.staffMap[key];
+      var t = tStaff[staffKey(s.name)] || {};
+      var target = Number(t.total) || 0, accTarget = Number(t.acc) || 0, qoalaTarget = Number(t.qoala) || 0;
+      grandSales += s.sales;
+      return {
+        rank: i + 1, name: s.name, target: target, sales: s.sales,
+        kekurangan: target > s.sales ? (target - s.sales) : 0,
+        achieved: target > 0 ? (s.sales / target * 100) : 0,
+        accSales: (s.sales_Accessories || 0) + (s.sales_AirPods || 0), accTarget: accTarget,
+        qoalaSales: s.sales_Proteksi || 0, qoalaTarget: qoalaTarget,
+        qty_iphone: s['qty_iPhone'], qty_ipad: s['qty_iPad'], qty_mac: s['qty_Mac'], qty_aw: s['qty_Apple Watch'], qty_airpods: s['qty_AirPods']
+      };
+    });
+    var storeTarget = Number(tg.store) || 0;
+    return {
+      storeData: {
+        totalSales: grandSales, target: storeTarget,
+        achieved: storeTarget > 0 ? (grandSales / storeTarget * 100) : 0,
+        point: Math.round(totalPoin),
+        deviceTarget: gTarget.Device, deviceSales: agg.groupSales.Device,
+        accTarget: gTarget.Accessories, accSales: agg.groupSales.Accessories,
+        vasTarget: gTarget.VAS, vasSales: agg.groupSales.VAS,
+        timegone: 0, estimasi: 0, estPct: 0
+      },
+      staffList: staffList
+    };
+  }
+
+  function isTelkomselRow(cat, prodUpper) { return cat === 'Halo' || prodUpper.indexOf('TELKOMSEL') !== -1 || prodUpper.indexOf('HALO') !== -1 || /(^|[^A-Z])TSL([^A-Z]|$)/.test(prodUpper); }
+  function isIndosatRow(cat, prodUpper) { return cat === 'Indosat' || prodUpper.indexOf('INDOSAT') !== -1 || /(^|[^A-Z])IDT([^A-Z]|$)/.test(prodUpper); }
+
+  function computeDailySales(rows, dateIso) {
+    var staffMap = {};
+    rows.forEach(function (r) {
+      if (r.date !== dateIso) return;
+      var name = String(r.n).trim();
+      var prodUpper = String(r.p || '').toUpperCase();
+      var sales = Number(r.a) || 0;
+      var qty = sales < 0 ? -1 : 1;
+      var cat = String(r.c || '').trim();
+      if (!staffMap[name]) staffMap[name] = { total: 0, device: 0, acc: 0, qoala: 0, telkomsel: 0, indosat: 0, trx: 0, qty_iphone: 0, qty_ipad: 0, qty_mac: 0, qty_aw: 0, qty_airpods: 0 };
+      var s = staffMap[name];
+      s.total += sales; s.trx += 1;
+      var isQoala = (cat === 'Proteksi' || cat.toLowerCase().indexOf('qoala') !== -1);
+      if (DEVICE_CATS.indexOf(cat) !== -1) s.device += sales;
+      else if (isQoala) s.qoala += sales;
+      else if (isTelkomselRow(cat, prodUpper)) s.telkomsel += sales;
+      else if (isIndosatRow(cat, prodUpper)) s.indosat += sales;
+      else if (cat === 'Accessories' || cat === 'AirPods') s.acc += sales;
+      if (cat === 'iPhone') s.qty_iphone += qty;
+      else if (cat === 'iPad') s.qty_ipad += qty;
+      else if (cat === 'Mac') s.qty_mac += qty;
+      else if (cat === 'Apple Watch') s.qty_aw += qty;
+      else if (cat === 'AirPods') s.qty_airpods += qty;
+    });
+    return { success: true, date: dateIso, staff: staffMap };
+  }
+
+  function computeClosingReport(monthRows, dateIso, storeTarget) {
+    var d = { sales: 0, device: 0, accessories: 0, qoala: 0, telkomsel: 0, indosat: 0, xl: 0 };
+    var m = { qoala: 0, telkomsel: 0, indosat: 0, xl: 0 };
+    var monthSales = 0, dailyProducts = [];
+    monthRows.forEach(function (r) {
+      var prodName = String(r.p || '').trim(), prodUpper = prodName.toUpperCase();
+      var sales = Number(r.a) || 0, qty = sales < 0 ? -1 : 1, cat = String(r.c || '').trim();
+      monthSales += sales;
+      var isQoala = (cat === 'Proteksi' || prodUpper.indexOf('QOALA') !== -1 || prodUpper.indexOf('PROTEKSI') !== -1);
+      var isTel = isTelkomselRow(cat, prodUpper), isInd = isIndosatRow(cat, prodUpper);
+      var isXL = (cat === 'XL' || prodUpper.indexOf('XLPRIO') !== -1 || prodUpper.indexOf('XL PRIORITAS') !== -1 || /\bXL\b/.test(prodUpper));
+      if (isQoala) m.qoala += sales; else if (isTel) m.telkomsel += sales; else if (isInd) m.indosat += sales; else if (isXL) m.xl += sales;
+      if (r.date === dateIso) {
+        d.sales += sales;
+        if (DEVICE_CATS.indexOf(cat) !== -1) d.device += sales;
+        else if ((cat === 'Accessories' || cat === 'AirPods') && !isXL && !isTel && !isInd && !isQoala) d.accessories += sales;
+        if (isQoala) d.qoala += sales; else if (isTel) d.telkomsel += sales; else if (isInd) d.indosat += sales; else if (isXL) d.xl += sales;
+        if (prodName) dailyProducts.push({ product: prodName, category: cat, qty: qty, amount: sales });
+      }
+    });
+    var target = Number(storeTarget) || 0;
+    return {
+      success: true, status: 'success', date: dateIso, daily: d,
+      mtd: { target: target, sales: monthSales, acv: target > 0 ? Math.round(monthSales / target * 100) : 0, qoala: m.qoala, telkomsel: m.telkomsel, indosat: m.indosat, xl: m.xl },
+      dailyProducts: dailyProducts
+    };
+  }
+
+  function computeProductBreakdown(rows, startIso, endIso, staff) {
+    var f = String(staff || '').trim().toLowerCase();
+    if (f === 'semua' || f === 'all' || f.indexOf('semua staf') === 0) f = '';
+    var map = {};
+    rows.forEach(function (r) {
+      if (!r.p) return;
+      if (startIso && r.date < startIso) return;
+      if (endIso && r.date > endIso) return;
+      if (f && String(r.n || '').trim().toLowerCase() !== f) return;
+      var product = String(r.p).trim(), sales = Number(r.a) || 0, qty = sales < 0 ? -1 : 1, lob = String(r.c || '').trim();
+      var key = lob.toLowerCase() + '|' + product.toUpperCase();
+      if (!map[key]) map[key] = { lob: lob, category: lob, product: product, qty: 0, sales: 0 };
+      map[key].qty += qty; map[key].sales += sales;
+    });
+    var details = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return (b.qty - a.qty) || (b.sales - a.sales); });
+    return { success: true, status: 'success', details: details };
+  }
+
+  function computeLfl(tyRows, lyRows, monthNum, tyYear, lyYear, mode) {
+    function dayOf(r) { return parseInt(String(r.date).slice(8, 10), 10) || 1; }
+    var maxTyDay = 0;
+    tyRows.forEach(function (r) { var dd = dayOf(r); if (dd > maxTyDay) maxTyDay = dd; });
+    var daysInMonth = new Date(tyYear, monthNum, 0).getDate();
+    var cutoffDay = (mode === 'mtd' && maxTyDay > 0 && maxTyDay < daysInMonth) ? maxTyDay : daysInMonth;
+    var lobKeys = ['iPhone', 'iPad', 'Mac', 'Apple Watch', 'AirPods', 'Accessories', 'Proteksi', 'Halo', 'Indosat', 'XL'];
+
+    function summarize(rows) {
+      var totalSales = 0, totalUnits = 0, invoices = {}, groups = { Device: 0, Accessories: 0, VAS: 0 }, lobs = {}, daily = {}, models = {};
+      lobKeys.forEach(function (k) { lobs[k] = { qty: 0, sales: 0 }; });
+      rows.forEach(function (r) {
+        var day = dayOf(r); if (day > cutoffDay) return;
+        var amt = Number(r.a) || 0, qty = amt < 0 ? -1 : 1;
+        totalSales += amt; totalUnits += qty;
+        if (r.i) invoices[r.i] = true;
+        daily[day] = (daily[day] || 0) + amt;
+        var cat = r.c || 'Accessories';
+        if (!lobs[cat]) lobs[cat] = { qty: 0, sales: 0 };
+        lobs[cat].qty += qty; lobs[cat].sales += amt;
+        if (DEVICE_CATS.indexOf(cat) !== -1) groups.Device += amt;
+        else if (cat === 'Accessories' || cat === 'AirPods') groups.Accessories += amt;
+        else if (['Halo', 'Proteksi', 'Indosat', 'XL'].indexOf(cat) !== -1) groups.VAS += amt;
+        if (['iPhone', 'iPad', 'Mac', 'Apple Watch', 'AirPods'].indexOf(cat) !== -1 && r.p) {
+          var mName = baseModelName(r.p), mKey = cat + '||' + mName;
+          if (!models[mKey]) models[mKey] = { category: cat, model: mName, qty: 0, sales: 0 };
+          models[mKey].qty += qty; models[mKey].sales += amt;
+        }
+      });
+      var trx = Object.keys(invoices).length;
+      return { totalSales: totalSales, totalUnits: totalUnits, trxCount: trx, atv: trx > 0 ? Math.round(totalSales / trx) : 0, upt: trx > 0 ? Math.round(totalUnits / trx * 100) / 100 : 0, groups: groups, lobs: lobs, daily: daily, models: models };
+    }
+    var ty = summarize(tyRows), ly = summarize(lyRows);
+    var lobs = lobKeys.map(function (cat) {
+      var a = ty.lobs[cat] || { qty: 0, sales: 0 }, b = ly.lobs[cat] || { qty: 0, sales: 0 };
+      var diff = a.sales - b.sales, pct = b.sales !== 0 ? (diff / Math.abs(b.sales) * 100) : (a.sales > 0 ? 100 : 0);
+      return { key: cat, label: displayName(cat), tyQty: a.qty, lyQty: b.qty, tySales: a.sales, lySales: b.sales, diffSales: diff, pct: Math.round(pct * 10) / 10 };
+    });
+    var mk = {}; Object.keys(ty.models).forEach(function (k) { mk[k] = 1; }); Object.keys(ly.models).forEach(function (k) { mk[k] = 1; });
+    var models = Object.keys(mk).map(function (k) {
+      var p = k.split('||'), a = ty.models[k] || { qty: 0, sales: 0 }, b = ly.models[k] || { qty: 0, sales: 0 };
+      return { category: p[0], model: p[1], tyQty: a.qty, lyQty: b.qty, tySales: a.sales, lySales: b.sales, diffSales: a.sales - b.sales };
+    }).sort(function (a, b) { return (b.tySales + b.lySales) - (a.tySales + a.lySales); });
+    var daily = [];
+    for (var day = 1; day <= cutoffDay; day++) {
+      var t = ty.daily[day] || 0, l = ly.daily[day] || 0;
+      daily.push({ day: day, tySales: t, lySales: l, diff: t - l, pct: l !== 0 ? Math.round((t - l) / Math.abs(l) * 1000) / 10 : (t > 0 ? 100 : 0) });
+    }
+    function strip(s) { return { totalSales: s.totalSales, totalUnits: s.totalUnits, trxCount: s.trxCount, atv: s.atv, upt: s.upt, groups: s.groups }; }
+    var mm = pad2(monthNum);
+    return {
+      success: true, month: monthNum, tyYear: tyYear, lyYear: lyYear, tyYm: tyYear + '-' + mm, lyYm: lyYear + '-' + mm,
+      mode: mode, cutoffDay: cutoffDay, maxTyDay: maxTyDay, hasTyData: tyRows.length > 0, hasLyData: lyRows.length > 0,
+      ty: strip(ty), ly: strip(ly), lobs: lobs, models: models, daily: daily
+    };
+  }
+
+  function computePayroll(rows, bonusCfg) {
+    var agg = aggregateStaff(rows, bonusCfg);
+    return agg.order.map(function (k) { return { name: agg.staffMap[k].name, bonus: agg.staffMap[k].bonus }; });
+  }
+
+  function monthSummary(rows) {
+    var sales = 0, maxDay = 0;
+    rows.forEach(function (r) { sales += Number(r.a) || 0; var d = parseInt(String(r.date).slice(8, 10), 10) || 0; if (d > maxDay) maxDay = d; });
+    return { count: rows.length, sales: sales, maxDay: maxDay };
+  }
+
+  return {
+    CATS: CATS, FLAT_ORDER: FLAT_ORDER, displayName: displayName, staffKey: staffKey, toIsoDate: toIsoDate,
+    mapCategory: mapCategory, parseIndonesianNumber: parseIndonesianNumber, buildSkuMap: buildSkuMap,
+    parseSpw: parseSpw, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
+    computeDashboard: computeDashboard, computeDailySales: computeDailySales, computeClosingReport: computeClosingReport,
+    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computePayroll: computePayroll, monthSummary: monthSummary
+  };
+})();
+
+  </script>
+
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     /* =========================================================
@@ -1024,8 +1514,67 @@
       .nav::after { content:"© 2026 Jember\A Logic by Zakki"; white-space:pre-line; margin-top:auto; padding:14px 12px 0; border-top:1px solid var(--border); font-size:11px; line-height:1.6; color:var(--text-muted); }
     }
   </style>
+
+  <style id="firebaseStyles">
+    /* ===== Login & panel admin Firebase ===== */
+    .fb-login-overlay { position:fixed; inset:0; z-index:3000; background:var(--bg-main); display:flex; align-items:center; justify-content:center; padding:20px; }
+    .fb-login-card { width:100%; max-width:360px; background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); padding:26px 22px; box-shadow:0 10px 30px rgba(16,24,40,.08); text-align:center; }
+    .fb-login-logo { width:52px; height:52px; border-radius:14px; background:var(--primary-soft); color:var(--primary); display:flex; align-items:center; justify-content:center; margin:0 auto 12px; }
+    .fb-login-logo svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .fb-login-title { font-size:19px; font-weight:600; }
+    .fb-login-sub { font-size:12.5px; color:var(--text-muted); margin:4px 0 18px; }
+    .fb-login-card input { width:100%; padding:12px 14px; border:1px solid var(--border); border-radius:10px; margin-bottom:10px; background:var(--surface-2); font-size:14px; outline:none; color:var(--text-main); }
+    .fb-login-card input:focus { border-color:var(--primary); background:#FFF; box-shadow:0 0 0 3px rgba(47,125,225,.12); }
+    .fb-login-err { color:var(--accent-red); font-size:12.5px; font-weight:500; min-height:18px; margin-top:10px; }
+    .fb-login-status { font-size:13px; color:var(--text-muted); line-height:1.6; }
+    .fb-account-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding-top:10px; border-top:1px solid #D5E6FA; font-size:12px; color:var(--text-muted); position:relative; z-index:2; }
+    .fb-account-row b { color:var(--text-main); font-weight:600; }
+    .fb-logout-btn { background:#FFF; border:1px solid #D5E6FA; color:var(--accent-red); padding:6px 12px; border-radius:9px; font-size:12px; font-weight:600; cursor:pointer; }
+    .fb-admin .fb-sub { text-align:center; font-size:12px; color:var(--text-muted); margin:-8px 0 14px; line-height:1.5; }
+    .fb-admin input[type="text"], .fb-admin input[type="month"], .fb-admin select { width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--surface-2); font-size:13.5px; outline:none; color:var(--text-main); margin-bottom:8px; }
+    .fb-admin input:focus, .fb-admin select:focus { border-color:var(--primary); background:#FFF; }
+    .fb-admin label { margin-top:10px; }
+    .fb-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 8px; }
+    .fb-grid-tunj { display:grid; grid-template-columns:1.5fr 1fr 30px; gap:6px; align-items:start; }
+    .fb-table-wrap { border:1px solid var(--border); border-radius:12px; overflow:auto; max-height:360px; }
+    .fb-table { width:100%; border-collapse:collapse; }
+    .fb-table th { position:sticky; top:0; z-index:1; padding:8px 6px; font-size:10.5px; }
+    .fb-table td { padding:6px; font-size:12px; vertical-align:middle; }
+    .fb-table td:first-child { min-width:110px; font-weight:600; }
+    .fb-table input[type="text"] { margin:0 !important; padding:7px 8px !important; font-size:12px !important; min-width:84px; }
+    .fb-status { margin-top:12px; text-align:center; font-size:12.5px; font-weight:500; }
+    .fb-user-list { margin-bottom:6px; }
+    .fb-user-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); font-size:13px; }
+    .fb-user-row small { display:block; color:var(--text-muted); font-size:11.5px; margin-top:2px; }
+    body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
+    @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
+  </style>
 </head>
 <body>
+  <!-- Layar login (Firebase) -->
+  <div class="fb-login-overlay" id="fbLoginOverlay">
+    <div class="fb-login-card">
+      <div class="fb-login-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+      <div class="fb-login-title">Digimap Staff Portal</div>
+      <div class="fb-login-sub">Masuk dengan akun staf kamu</div>
+      <div id="fbLoginForm" style="display:none;">
+        <input type="text" id="fbLoginUser" placeholder="Username" autocomplete="username" autocapitalize="off">
+        <input type="password" id="fbLoginPass" placeholder="Password" autocomplete="current-password">
+        <button type="button" class="btn-primary" id="fbLoginBtn">Masuk</button>
+        <div class="fb-login-err" id="fbLoginErr"></div>
+      </div>
+      <div class="fb-login-status" id="fbLoginStatus">Memeriksa sesi...</div>
+      <button type="button" class="btn-outline" id="fbLogoutAlt" style="display:none;">Keluar</button>
+    </div>
+  </div>
+  <script>
+    setTimeout(function () {
+      var st = document.getElementById('fbLoginStatus');
+      if (!window.__fbUser && st && st.style.display !== 'none' && /Memeriksa sesi/.test(st.textContent)) {
+        st.innerHTML = 'Gagal terhubung ke server.<br><small>Periksa koneksi internet, lalu muat ulang halaman.</small>';
+      }
+    }, 15000);
+  </script>
 
   <!-- Navigasi Bawah -->
   <div class="nav">
@@ -3401,8 +3950,9 @@
     let unlockedStaffName = '';
 
     async function bukaBrankas() {
-      const staffName = document.getElementById('bonusStaffSelect').value;
-      const pin = document.getElementById('inputPin').value.trim();
+      const fbUser = window.__fbUser || null;
+      const staffName = (fbUser && fbUser.role !== 'admin') ? fbUser.name : document.getElementById('bonusStaffSelect').value;
+      const pin = 'login';
       const errEl = document.getElementById('bonusError');
       const loadEl = document.getElementById('loadingBonus');
 
@@ -3466,14 +4016,14 @@
       const newPin = document.getElementById('newPin').value.trim();
       const stEl = document.getElementById('pinStatus');
 
-      if (!oldPin || newPin.length < 4) {
+      if (!oldPin || newPin.length < 6) {
         stEl.style.color = 'var(--accent-red)';
-        stEl.innerText = 'PIN baru minimal 4 digit.';
+        stEl.innerText = 'Password baru minimal 6 karakter.';
         return;
       }
 
       stEl.style.color = 'var(--text-muted)';
-      stEl.innerText = 'Menyimpan PIN baru...';
+      stEl.innerText = 'Menyimpan password baru...';
 
       try {
         const res = await fetch(API_URL, {
@@ -3494,7 +4044,7 @@
         }
       } catch (err) {
         stEl.style.color = 'var(--accent-red)';
-        stEl.innerText = 'Gagal menyimpan PIN baru.';
+        stEl.innerText = 'Gagal menyimpan password baru.';
       }
     }
 
@@ -4751,9 +5301,15 @@
         reader.onload = function(e) {
           try {
             const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: 'array' });
+            const isCsv = /\.csv$/i.test(file.name || '');
+            const workbook = XLSX.read(data, { type: 'array', cellDates: true, raw: isCsv });
             const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+            const toDateText = (v) => {
+              const d = new Date(v.getTime() + 12 * 3600000);
+              return String(d.getDate()).padStart(2, '0') + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + d.getFullYear();
+            };
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' })
+              .map(r => r.map(v => (v instanceof Date && !isNaN(v.getTime())) ? toDateText(v) : v));
             resolve(rows);
           } catch (err) {
             reject(err);
@@ -5545,6 +6101,745 @@
         }
       };
     })();
+  </script>
+  <script type="module">
+// =========================================================
+// FIREBASE: login, database, dan pengganti semua endpoint Apps Script
+// =========================================================
+import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, initializeAuth, inMemoryPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, createUserWithEmailAndPassword, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where, writeBatch, documentId } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ---------- 1. ISI DENGAN CONFIG DARI FIREBASE CONSOLE ----------
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCc_fPd_l76hRawwLPMH6tAxf-8H2UeGF0",
+  authDomain: "digidashboard-6336a.firebaseapp.com",
+  projectId: "digidashboard-6336a",
+  storageBucket: "digidashboard-6336a.firebasestorage.app",
+  messagingSenderId: "994142705022",
+  appId: "1:994142705022:web:d3bb19ab0d3e253cce0f2f",
+  measurementId: "G-4VBGNFNRW7"
+};
+// Domain buatan untuk username (tidak perlu email asli)
+const USERNAME_DOMAIN = "digimap-m223.app";
+// URL Apps Script lama, hanya dipakai sekali untuk tombol migrasi
+const OLD_API_URL = "https://script.google.com/macros/s/AKfycbwQafvOo2JU_75b2wF6h40oqotR101fh9bqml7UGnEsxBE4JHuO-C5EfrKAAmHiVJ4w/exec";
+// ----------------------------------------------------------------
+
+const L = window.DigimapLogic;
+const $ = (id) => document.getElementById(id);
+const overlay = $('fbLoginOverlay');
+
+function showOverlay(state, msg) {
+  overlay.style.display = 'flex';
+  $('fbLoginForm').style.display = state === 'login' ? 'block' : 'none';
+  $('fbLoginStatus').style.display = state === 'login' ? 'none' : 'block';
+  $('fbLoginStatus').innerHTML = msg || '';
+  $('fbLogoutAlt').style.display = state === 'error' ? 'inline-block' : 'none';
+}
+
+if (FIREBASE_CONFIG.apiKey.indexOf('ISI_') === 0) {
+  showOverlay('error', 'Firebase belum dikonfigurasi.<br><small>Isi <b>FIREBASE_CONFIG</b> di index.html sesuai panduan.</small>');
+  throw new Error('FIREBASE_CONFIG belum diisi');
+}
+
+const app = initializeApp(FIREBASE_CONFIG);
+const auth = getAuth(app);
+let db;
+try {
+  db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+} catch (e) {
+  db = getFirestore(app);
+}
+
+let ME = null; // { uid, name, staffKey, role, username }
+const isAdmin = () => !!ME && ME.role === 'admin';
+
+// ---------- LOGIN ----------
+function usernameToEmail(u) {
+  u = String(u || '').trim().toLowerCase();
+  return u.indexOf('@') !== -1 ? u : (u + '@' + USERNAME_DOMAIN);
+}
+
+$('fbLoginBtn').addEventListener('click', doLogin);
+['fbLoginUser', 'fbLoginPass'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); }));
+$('fbLogoutAlt').addEventListener('click', async () => { await signOut(auth); location.reload(); });
+
+async function doLogin() {
+  const u = $('fbLoginUser').value, p = $('fbLoginPass').value;
+  const err = $('fbLoginErr');
+  err.textContent = '';
+  if (!u.trim() || !p) { err.textContent = 'Isi username dan password.'; return; }
+  const btn = $('fbLoginBtn');
+  btn.disabled = true; btn.textContent = 'Masuk...';
+  try {
+    await signInWithEmailAndPassword(auth, usernameToEmail(u), p);
+  } catch (e) {
+    const c = e && e.code || '';
+    err.textContent = (c.indexOf('invalid') !== -1 || c.indexOf('wrong-password') !== -1 || c.indexOf('user-not-found') !== -1)
+      ? 'Username atau password salah.'
+      : (c.indexOf('too-many-requests') !== -1 ? 'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.' : 'Gagal masuk: ' + (e.message || c));
+  } finally {
+    btn.disabled = false; btn.textContent = 'Masuk';
+  }
+}
+
+window.fbLogout = async function () {
+  if (!confirm('Keluar dari akun ini?')) return;
+  await signOut(auth);
+  location.reload();
+};
+
+let apiStarted = false;
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { showOverlay('login'); return; }
+  showOverlay('loading', 'Memuat akun...');
+  try {
+    const snap = await getDoc(doc(db, 'users', user.uid));
+    if (!snap.exists()) {
+      showOverlay('error', 'Akun ini belum terdaftar di database.<br><small>Minta admin menambahkan akunmu di menu Admin.</small>');
+      return;
+    }
+    const d = snap.data();
+    ME = { uid: user.uid, name: d.name || '', staffKey: d.staffKey || L.staffKey(d.name), role: d.role || 'staff', username: d.username || '' };
+    window.__fbUser = ME;
+    overlay.style.display = 'none';
+    applyRoleUi();
+    if (!apiStarted) { apiStarted = true; window.__setApiHandler(handleApi); }
+  } catch (e) {
+    showOverlay('error', 'Gagal memuat akun: ' + (e.message || e));
+  }
+});
+
+function applyRoleUi() {
+  // Tab Admin hanya untuk admin
+  const btnAdmin = $('btnTabUpload');
+  if (btnAdmin) btnAdmin.style.display = isAdmin() ? '' : 'none';
+  if (!isAdmin() && $('tab-upload') && $('tab-upload').classList.contains('active')) window.switchTab('dashboard');
+
+  // Slip gaji: tanpa PIN. Staf melihat miliknya sendiri, admin bisa memilih nama.
+  const pinInp = $('inputPin'); if (pinInp) pinInp.style.display = 'none';
+  // Staf biasa: pilihan nama disembunyikan (lewat CSS body.fb-staff)
+  document.body.classList.toggle('fb-staff', !isAdmin());
+  const authP = document.querySelector('#authBox p');
+  if (authP) authP.textContent = isAdmin() ? 'Pilih nama staf untuk melihat estimasi take home pay bulan ini.' : ('Masuk sebagai ' + ME.name + '. Lihat estimasi take home pay bulan ini.');
+  const btnUnlock = $('btnUnlock'); if (btnUnlock) btnUnlock.textContent = isAdmin() ? 'Lihat Slip Gaji' : 'Lihat Slip Gaji Saya';
+
+  // Ganti PIN -> Ganti Password
+  const oldP = $('oldPin'), newP = $('newPin');
+  if (oldP) oldP.placeholder = 'Password Lama';
+  if (newP) newP.placeholder = 'Password Baru (min 6 karakter)';
+  const pinCard = oldP ? oldP.closest('.card') : null;
+  if (pinCard) {
+    const h3 = pinCard.querySelector('h3'); if (h3) h3.textContent = 'Ganti Password';
+    const b = pinCard.querySelector('button'); if (b) b.textContent = 'Simpan Password Baru';
+  }
+
+  // Info akun + tombol keluar di menu Staf
+  const hero = document.querySelector('#staffHubChoice .hero-header');
+  if (hero && !$('fbAccountInfo')) {
+    const div = document.createElement('div');
+    div.id = 'fbAccountInfo';
+    div.className = 'fb-account-row';
+    div.innerHTML = '<span>Masuk sebagai <b></b></span><button type="button" class="fb-logout-btn" onclick="fbLogout()">Keluar</button>';
+    div.querySelector('b').textContent = ME.name || ME.username;
+    hero.appendChild(div);
+  }
+
+  if (isAdmin()) buildAdminPanel();
+}
+
+// =========================================================
+// AKSES DATA
+// =========================================================
+const monthCache = {};   // ym -> rows
+let metaCache = null;
+const targetCache = {};
+
+async function getMeta(force) {
+  if (metaCache && !force) return metaCache;
+  const s = await getDoc(doc(db, 'meta', 'state'));
+  metaCache = s.exists() ? s.data() : { activeYm: '', lastDate: '', months: {} };
+  if (!metaCache.months) metaCache.months = {};
+  return metaCache;
+}
+
+async function loadMonth(ym, force) {
+  if (!ym) return [];
+  if (monthCache[ym] && !force) return monthCache[ym];
+  const snap = await getDocs(query(collection(db, 'sales'), where('ym', '==', ym)));
+  const rows = [];
+  snap.forEach(d => { const v = d.data(); (v.rows || []).forEach(r => rows.push(Object.assign({ date: v.date }, r))); });
+  rows.sort((a, b) => a.date < b.date ? -1 : (a.date > b.date ? 1 : 0));
+  monthCache[ym] = rows;
+  return rows;
+}
+
+async function loadRange(startIso, endIso) {
+  const yms = [];
+  let y = parseInt(startIso.slice(0, 4), 10), m = parseInt(startIso.slice(5, 7), 10);
+  const endYm = endIso.slice(0, 7);
+  for (let guard = 0; guard < 24; guard++) {
+    const ym = y + '-' + String(m).padStart(2, '0');
+    yms.push(ym);
+    if (ym >= endYm) break;
+    m++; if (m > 12) { m = 1; y++; }
+  }
+  const parts = await Promise.all(yms.map(ym => loadMonth(ym)));
+  return [].concat.apply([], parts);
+}
+
+async function getTargets(ym, force) {
+  if (!ym) return {};
+  if (targetCache[ym] && !force) return targetCache[ym];
+  const s = await getDoc(doc(db, 'targets', ym));
+  targetCache[ym] = s.exists() ? s.data() : {};
+  return targetCache[ym];
+}
+
+const DEFAULT_BONUS = {
+  flat: { 'Mac': 0, 'iPhone': 0, 'iPad': 0, 'Apple Watch': 0, 'Halo': 0, 'AirPods': 0, 'Indosat': 0 },
+  accTiers: [{ min: 0, rate: 0 }, { min: 0, rate: 0 }, { min: 0, rate: 0 }, { min: 0, rate: 0 }, { min: 0, rate: 0 }],
+  protTiers: [{ min: 0, rate: 0 }, { min: 0, rate: 0 }],
+  gajiPokok: 3013000,
+  tunjangan: { 'herminia veronica gladys pramesty': 300000 }
+};
+async function getBonusCfg() {
+  const s = await getDoc(doc(db, 'config', 'bonus'));
+  return s.exists() ? Object.assign({}, DEFAULT_BONUS, s.data()) : JSON.parse(JSON.stringify(DEFAULT_BONUS));
+}
+
+function clearCaches() {
+  Object.keys(monthCache).forEach(k => delete monthCache[k]);
+  Object.keys(targetCache).forEach(k => delete targetCache[k]);
+  metaCache = null;
+}
+
+// Tulis banyak operasi dalam beberapa batch (maks 450 per batch)
+async function commitOps(ops) {
+  for (let i = 0; i < ops.length; i += 450) {
+    const batch = writeBatch(db);
+    ops.slice(i, i + 450).forEach(op => op.type === 'delete' ? batch.delete(op.ref) : batch.set(op.ref, op.data));
+    await batch.commit();
+  }
+}
+
+// Ganti seluruh data penjualan untuk bulan-bulan yang ada di records
+async function replaceMonths(records, opts) {
+  opts = opts || {};
+  const byYm = {};
+  records.forEach(r => { if (!r.date) return; const ym = r.date.slice(0, 7); (byYm[ym] = byYm[ym] || []).push(r); });
+  const meta = await getMeta(true);
+  const ops = [];
+  for (const ym of Object.keys(byYm)) {
+    const old = await getDocs(query(collection(db, 'sales'), where('ym', '==', ym)));
+    old.forEach(d => ops.push({ type: 'delete', ref: d.ref }));
+    const byDate = {};
+    byYm[ym].forEach(r => { (byDate[r.date] = byDate[r.date] || []).push({ s: r.s, n: r.n, p: r.p, k: r.k, i: r.i, a: r.a, c: r.c }); });
+    Object.keys(byDate).forEach(date => ops.push({ type: 'set', ref: doc(db, 'sales', date), data: { date, ym, rows: byDate[date] } }));
+    meta.months[ym] = L.monthSummary(byYm[ym]);
+  }
+  await commitOps(ops);
+  if (opts.setActive) {
+    const allDates = records.map(r => r.date).filter(Boolean).sort();
+    const last = allDates[allDates.length - 1];
+    meta.activeYm = last.slice(0, 7);
+    meta.lastDate = last;
+  } else if (!meta.activeYm) {
+    const yms = Object.keys(meta.months).sort();
+    meta.activeYm = yms[yms.length - 1] || '';
+  }
+  meta.updatedAt = new Date().toISOString();
+  await setDoc(doc(db, 'meta', 'state'), meta);
+  clearCaches();
+  return Object.keys(byYm).sort();
+}
+
+async function recomputePayroll() {
+  const meta = await getMeta(true);
+  const cfg = await getBonusCfg();
+  const rows = meta.activeYm ? await loadMonth(meta.activeYm, true) : [];
+  const list = L.computePayroll(rows, cfg);
+  const tunj = cfg.tunjangan || {};
+  const out = {};
+  list.forEach(p => { out[L.staffKey(p.name)] = { name: p.name, bonus: p.bonus }; });
+  Object.keys(tunj).forEach(k => { if (!out[k]) out[k] = { name: k, bonus: 0 }; });
+  const ops = [];
+  const existing = await getDocs(collection(db, 'payroll'));
+  existing.forEach(d => { if (!out[d.id]) ops.push({ type: 'delete', ref: d.ref }); });
+  Object.keys(out).forEach(k => ops.push({ type: 'set', ref: doc(db, 'payroll', k), data: {
+    name: out[k].name, staffKey: k, ym: meta.activeYm || '', bonus: out[k].bonus,
+    tunjangan: Number(tunj[k]) || 0, gajiPokok: Number(cfg.gajiPokok) || 0
+  } }));
+  await commitOps(ops);
+}
+
+// =========================================================
+// PENGGANTI ENDPOINT APPS SCRIPT
+// =========================================================
+function requireAdmin() { if (!isAdmin()) throw new Error('Hanya admin yang bisa melakukan ini.'); }
+function todayIso() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+const tsNow = () => Date.now();
+
+async function listCollection(name) {
+  const snap = await getDocs(collection(db, name));
+  const list = [];
+  snap.forEach(d => list.push(Object.assign({ id: d.id }, d.data())));
+  list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  return list;
+}
+
+const handlers = {
+  async getDashboard() {
+    const meta = await getMeta();
+    if (!meta.activeYm) return { storeData: {}, staffList: [] };
+    const [rows, tg] = await Promise.all([loadMonth(meta.activeYm), getTargets(meta.activeYm)]);
+    return L.computeDashboard(rows, tg);
+  },
+  async getDailySales(p) {
+    const date = L.toIsoDate(p.date) || todayIso();
+    return L.computeDailySales(await loadMonth(date.slice(0, 7)), date);
+  },
+  async getSOH() {
+    const s = await getDoc(doc(db, 'soh', 'current'));
+    return s.exists() ? (s.data().items || []) : [];
+  },
+  async getClosingReport(p) {
+    const date = L.toIsoDate(p.date) || todayIso();
+    const ym = date.slice(0, 7);
+    const [rows, tg] = await Promise.all([loadMonth(ym), getTargets(ym)]);
+    return L.computeClosingReport(rows, date, tg.store);
+  },
+  async getProductBreakdown(p) {
+    const start = L.toIsoDate(p.startDate) || todayIso();
+    const end = L.toIsoDate(p.endDate) || start;
+    return L.computeProductBreakdown(await loadRange(start, end), start, end, p.staff);
+  },
+  async getBonus(p) {
+    const name = isAdmin() ? String(p.name || '') : ME.name;
+    if (!name) return { success: false, message: 'Pilih nama dulu!' };
+    try {
+      const s = await getDoc(doc(db, 'payroll', L.staffKey(name)));
+      if (!s.exists()) return { success: true, bonus: 0, tunjangan: 0 };
+      const d = s.data();
+      return { success: true, bonus: d.bonus || 0, tunjangan: d.tunjangan || 0, gajiPokok: d.gajiPokok || 0 };
+    } catch (e) {
+      return { success: false, message: 'Kamu hanya bisa melihat slip gaji milikmu sendiri.' };
+    }
+  },
+  async updatePin(p) {
+    const newPw = String(p.newPin || '');
+    if (newPw.length < 6) return { success: false, message: 'Password baru minimal 6 karakter.' };
+    try {
+      const cred = EmailAuthProvider.credential(auth.currentUser.email, String(p.oldPin || ''));
+      await reauthenticateWithCredential(auth.currentUser, cred);
+      await updatePassword(auth.currentUser, newPw);
+      return { success: true, message: 'Password berhasil diubah!' };
+    } catch (e) {
+      const c = e && e.code || '';
+      return { success: false, message: (c.indexOf('invalid') !== -1 || c.indexOf('wrong') !== -1) ? 'Password lama salah!' : ('Gagal: ' + (e.message || c)) };
+    }
+  },
+
+  async getLinks() { return { success: true, links: await listCollection('links') }; },
+  async addLink(p) { return saveLink(p, true); },
+  async editLink(p) { return saveLink(p, false); },
+  async deleteLink(p) { await deleteDoc(doc(db, 'links', String(p.id))); return { success: true, message: 'Link berhasil dihapus!' }; },
+
+  async getBiodata() { return { success: true, biodata: await listCollection('biodata') }; },
+  async addBiodata(p) { return saveBio(p, true); },
+  async editBiodata(p) { return saveBio(p, false); },
+  async deleteBiodata(p) { await deleteDoc(doc(db, 'biodata', String(p.id))); return { success: true, message: 'Biodata berhasil dihapus!' }; },
+
+  async getSchedule(p) {
+    const start = p.startDate || '0000', end = p.endDate || '9999';
+    const snap = await getDocs(query(collection(db, 'schedule'), where(documentId(), '>=', start), where(documentId(), '<=', end)));
+    const schedule = {};
+    snap.forEach(d => { schedule[d.id] = d.data().data || {}; });
+    return { success: true, schedule };
+  },
+  async saveScheduleBatch(p) {
+    let items = p.items;
+    if (typeof items === 'string') items = JSON.parse(items);
+    const byDate = {};
+    (items || []).forEach(it => {
+      const date = String(it.date || '').trim(), staff = String(it.staff || '').trim();
+      if (!date || !staff) return;
+      (byDate[date] = byDate[date] || {})[staff] = { shift: String(it.shift || 'P').trim(), note: String(it.note || '').trim() };
+    });
+    const dates = Object.keys(byDate);
+    for (let i = 0; i < dates.length; i += 450) {
+      const batch = writeBatch(db);
+      dates.slice(i, i + 450).forEach(dt => batch.set(doc(db, 'schedule', dt), { data: byDate[dt] }, { merge: true }));
+      await batch.commit();
+    }
+    return { success: true, message: 'Jadwal berhasil disimpan!' };
+  },
+
+  async syncExcel(p) {
+    requireAdmin();
+    const msg = [];
+    let skuMap = null;
+    if (p.msr && p.msr.length) {
+      skuMap = L.buildSkuMap(p.msr);
+      await setDoc(doc(db, 'config', 'skuMap'), { map: skuMap, updatedAt: new Date().toISOString() });
+      msg.push('MSR: ' + Object.keys(skuMap).length + ' SKU');
+    }
+    if (p.spw && p.spw.length) {
+      if (!skuMap) { const s = await getDoc(doc(db, 'config', 'skuMap')); skuMap = s.exists() ? (s.data().map || {}) : {}; }
+      const records = L.parseSpw(p.spw, skuMap);
+      if (!records.length) return { success: false, message: 'Tidak ada baris transaksi valid di file SPW.' };
+      const yms = await replaceMonths(records, { setActive: true });
+      await recomputePayroll();
+      msg.push('Sales: ' + records.length + ' item (' + yms.join(', ') + ')');
+    }
+    if (p.stock && p.stock.length) {
+      const items = L.parseStock(p.stock);
+      await setDoc(doc(db, 'soh', 'current'), { items, updatedAt: new Date().toISOString() });
+      msg.push('Stok: ' + items.length + ' artikel');
+    }
+    clearCaches();
+    return { success: true, message: 'Sinkronisasi berhasil. ' + msg.join(' · ') };
+  },
+  async syncExcelLfl(p) {
+    requireAdmin();
+    if (!p.spw || !p.spw.length) return { success: false, message: 'File SPW historis kosong atau format tidak terbaca.' };
+    const s = await getDoc(doc(db, 'config', 'skuMap'));
+    const skuMap = Object.assign({}, s.exists() ? (s.data().map || {}) : {}, L.buildSkuMap(p.msr || []));
+    let records = L.parseSpw(p.spw, skuMap);
+    if (!records.length) return { success: false, message: 'Tidak ada baris transaksi valid yang ditemukan di file SPW.' };
+    const meta = await getMeta(true);
+    const skipped = records.filter(r => r.date.slice(0, 7) === meta.activeYm).length;
+    records = records.filter(r => r.date.slice(0, 7) !== meta.activeYm);
+    if (!records.length) return { success: false, message: 'Semua data di file ini milik bulan aktif (' + meta.activeYm + '). Upload bulan aktif lewat Sinkronisasi Data.' };
+    const yms = await replaceMonths(records, {});
+    return { success: true, months: yms, message: 'Data LFL berhasil disimpan untuk periode: ' + yms.join(', ') + ' (' + records.length + ' item).' + (skipped ? ' ' + skipped + ' item bulan aktif dilewati.' : '') };
+  },
+  async getLflMonths() {
+    const meta = await getMeta();
+    const months = Object.keys(meta.months || {}).sort().reverse().map(ym => Object.assign({ ym, source: ym === meta.activeYm ? 'active' : 'archive' }, meta.months[ym]));
+    return { success: true, months };
+  },
+  async deleteLflMonth(p) {
+    requireAdmin();
+    const ym = String(p.ym || '');
+    const meta = await getMeta(true);
+    if (ym === meta.activeYm) return { success: false, message: 'Bulan aktif tidak bisa dihapus dari sini.' };
+    const old = await getDocs(query(collection(db, 'sales'), where('ym', '==', ym)));
+    const ops = []; old.forEach(d => ops.push({ type: 'delete', ref: d.ref }));
+    await commitOps(ops);
+    const n = meta.months[ym] ? meta.months[ym].count : 0;
+    delete meta.months[ym];
+    await setDoc(doc(db, 'meta', 'state'), meta);
+    clearCaches();
+    return { success: true, deletedCount: n, message: 'Data historis ' + ym + ' berhasil dihapus (' + n + ' item).' };
+  },
+  async getLflComparison(p) {
+    const now = new Date();
+    const month = parseInt(p.month, 10) || (now.getMonth() + 1);
+    const tyYear = parseInt(p.tyYear, 10) || now.getFullYear();
+    const lyYear = parseInt(p.lyYear, 10) || (tyYear - 1);
+    const mode = String(p.mode || 'mtd').toLowerCase() === 'full' ? 'full' : 'mtd';
+    const mm = String(month).padStart(2, '0');
+    const [ty, ly] = await Promise.all([loadMonth(tyYear + '-' + mm), loadMonth(lyYear + '-' + mm)]);
+    return L.computeLfl(ty, ly, month, tyYear, lyYear, mode);
+  }
+};
+handlers.uploadData = handlers.syncExcel;
+
+async function saveLink(p, isNew) {
+  const id = String(p.id || ('link-' + tsNow()));
+  const ref = doc(db, 'links', id);
+  const prev = isNew ? null : await getDoc(ref);
+  await setDoc(ref, {
+    title: p.title || '', desc: p.desc || '', cat: p.cat || p.category || 'Lainnya', category: p.category || p.cat || 'Lainnya',
+    icon: p.icon || '', url: p.url || '', createdAt: (prev && prev.exists() && prev.data().createdAt) || tsNow()
+  });
+  return { success: true, status: 'success', id, message: 'Link berhasil disimpan!' };
+}
+
+async function saveBio(p, isNew) {
+  const id = String(p.id || ('bio-' + tsNow()));
+  const ref = doc(db, 'biodata', id);
+  const prev = isNew ? null : await getDoc(ref);
+  await setDoc(ref, {
+    name: p.name || '', role: p.role || '', nik: p.nik || '', joinDate: p.joinDate || '', wa: p.wa || '',
+    dob: p.dob || '', shirt: p.shirt || '', address: p.address || '', photo: p.photo || '',
+    createdAt: (prev && prev.exists() && prev.data().createdAt) || tsNow()
+  });
+  return { success: true, id, message: 'Biodata berhasil disimpan!' };
+}
+
+async function handleApi(action, params) {
+  const h = handlers[action];
+  if (!h) return { success: false, message: 'Endpoint tidak valid: ' + action };
+  return await h(params || {});
+}
+
+// =========================================================
+// PANEL ADMIN TAMBAHAN: target, insentif, akun, migrasi
+// =========================================================
+let adminBuilt = false;
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function num(v) { const n = L.parseIndonesianNumber(v); return isNaN(n) ? 0 : n; }
+function fmt(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+function setStatus(id, ok, msg) { const el = $(id); el.style.color = ok ? 'var(--accent-green)' : 'var(--accent-red)'; el.textContent = msg; }
+
+async function knownStaffNames(ym) {
+  const names = {};
+  try { (await loadMonth(ym)).forEach(r => { names[L.staffKey(r.n)] = String(r.n).trim(); }); } catch (e) {}
+  try { (await listCollection('biodata')).forEach(b => { if (b.name) { const k = L.staffKey(b.name); if (!names[k]) names[k] = b.name.trim(); } }); } catch (e) {}
+  return names;
+}
+
+function buildAdminPanel() {
+  if (adminBuilt) return;
+  adminBuilt = true;
+  const tab = $('tab-upload');
+  const wrap = document.createElement('div');
+  wrap.className = 'fb-admin';
+  wrap.innerHTML = `
+    <div class="card">
+      <h2>Target Bulanan</h2>
+      <p class="fb-sub">Sebelumnya diisi di sheet Target. Angka dalam rupiah.</p>
+      <label>Bulan</label><input type="month" id="fbTgMonth">
+      <div class="fb-grid2">
+        <div><label>Target Toko</label><input type="text" inputmode="numeric" id="fbTgStore"></div>
+        <div><label>Target Device</label><input type="text" inputmode="numeric" id="fbTgDevice"></div>
+        <div><label>Target Accessories</label><input type="text" inputmode="numeric" id="fbTgAcc"></div>
+        <div><label>Target VAS</label><input type="text" inputmode="numeric" id="fbTgVas"></div>
+      </div>
+      <label>Target per Staf</label>
+      <div class="fb-table-wrap"><table class="fb-table"><thead><tr><th>Nama</th><th>Total</th><th>Acc</th><th>Qoala</th></tr></thead><tbody id="fbTgStaff"></tbody></table></div>
+      <button class="btn-primary" id="fbTgSave">Simpan Target</button>
+      <div class="fb-status" id="fbTgStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>Setting Insentif &amp; Gaji</h2>
+      <p class="fb-sub">Sebelumnya diisi di sheet Bonus Setting. Slip gaji dihitung ulang setelah disimpan.</p>
+      <label>Gaji Pokok</label><input type="text" inputmode="numeric" id="fbBnPokok">
+      <label>Insentif per Unit</label><div class="fb-grid2" id="fbBnFlat"></div>
+      <label>Tier Insentif Accessories (per item, minimal harga → insentif)</label><div id="fbBnAcc"></div>
+      <label>Tier Insentif Qoala (per item, minimal harga → insentif)</label><div id="fbBnProt"></div>
+      <label>Tunjangan Khusus per Staf</label>
+      <div id="fbBnTunj"></div>
+      <button type="button" class="btn-outline" id="fbBnTunjAdd" style="margin-top:4px;">+ Tambah Tunjangan</button>
+      <button class="btn-primary" id="fbBnSave">Simpan &amp; Hitung Ulang Slip Gaji</button>
+      <div class="fb-status" id="fbBnStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>Akun Pengguna</h2>
+      <p class="fb-sub">Setiap staf login dengan username dan password. Nama staf harus sama persis dengan nama di file SPW supaya slip gajinya cocok.</p>
+      <div id="fbUserList" class="fb-user-list">Memuat...</div>
+      <label>Nama Staf</label>
+      <input type="text" id="fbUsName" list="fbUsNameList" placeholder="Nama sesuai SPW">
+      <datalist id="fbUsNameList"></datalist>
+      <div class="fb-grid2">
+        <div><label>Username</label><input type="text" id="fbUsUser" placeholder="mis. sigit" autocapitalize="off"></div>
+        <div><label>Password Awal</label><input type="text" id="fbUsPass" placeholder="min 6 karakter"></div>
+      </div>
+      <label>Peran</label>
+      <select id="fbUsRole"><option value="staff">Staf</option><option value="admin">Admin</option></select>
+      <button class="btn-primary" id="fbUsCreate">Buat Akun</button>
+      <div class="fb-status" id="fbUsStatus"></div>
+    </div>
+
+    <div class="card">
+      <h2>Migrasi dari Google Sheet</h2>
+      <p class="fb-sub">Sekali saja saat pindah. Link, biodata, dan jadwal diambil dari Apps Script lama (pastikan masih aktif).</p>
+      <button class="btn-outline" id="fbMigOld">Impor Link, Biodata &amp; Jadwal</button>
+      <div class="fb-status" id="fbMigOldStatus"></div>
+      <label style="margin-top:18px;">Arsip penjualan dari sheet "Raw Data" atau "Raw Data LFL"</label>
+      <p class="fb-sub" style="text-align:left;margin:0 0 8px;">Di Google Sheet: buka sheet-nya, File → Download → Microsoft Excel (.xlsx). Bisa upload beberapa file sekaligus.</p>
+      <input type="file" id="fbMigRaw" accept=".xlsx,.xls,.csv" multiple>
+      <button class="btn-outline" id="fbMigRawBtn">Impor Arsip Penjualan</button>
+      <div class="fb-status" id="fbMigRawStatus"></div>
+    </div>`;
+  tab.appendChild(wrap);
+
+  $('fbTgMonth').addEventListener('change', () => loadTargetForm($('fbTgMonth').value));
+  $('fbTgSave').addEventListener('click', saveTargetForm);
+  $('fbBnSave').addEventListener('click', saveBonusForm);
+  $('fbBnTunjAdd').addEventListener('click', () => addTunjRow('', 0));
+  $('fbUsCreate').addEventListener('click', createUserAccount);
+  $('fbMigOld').addEventListener('click', migrateFromOldApi);
+  $('fbMigRawBtn').addEventListener('click', importFlatRaw);
+  wrap.addEventListener('input', e => {
+    const t = e.target;
+    if (t.matches('input[inputmode="numeric"]')) { const n = num(t.value); t.value = t.value.trim() === '' ? '' : fmt(n); }
+  });
+
+  getMeta().then(m => { $('fbTgMonth').value = m.activeYm || todayIso().slice(0, 7); loadTargetForm($('fbTgMonth').value); }).catch(() => {});
+  loadBonusForm();
+  refreshUserList();
+}
+
+async function loadTargetForm(ym) {
+  if (!ym) return;
+  const tg = await getTargets(ym, true);
+  $('fbTgStore').value = tg.store ? fmt(tg.store) : '';
+  $('fbTgDevice').value = tg.device ? fmt(tg.device) : '';
+  $('fbTgAcc').value = tg.acc ? fmt(tg.acc) : '';
+  $('fbTgVas').value = tg.vas ? fmt(tg.vas) : '';
+  const names = await knownStaffNames(ym);
+  const st = tg.staff || {};
+  Object.keys(st).forEach(k => { if (!names[k]) names[k] = st[k].name || k; });
+  const keys = Object.keys(names).sort((a, b) => names[a].localeCompare(names[b]));
+  $('fbTgStaff').innerHTML = keys.length ? keys.map(k => {
+    const t = st[k] || {};
+    return `<tr data-key="${esc(k)}" data-name="${esc(names[k])}"><td>${esc(names[k])}</td>
+      <td><input type="text" inputmode="numeric" class="fb-t-total" value="${t.total ? fmt(t.total) : ''}"></td>
+      <td><input type="text" inputmode="numeric" class="fb-t-acc" value="${t.acc ? fmt(t.acc) : ''}"></td>
+      <td><input type="text" inputmode="numeric" class="fb-t-qoala" value="${t.qoala ? fmt(t.qoala) : ''}"></td></tr>`;
+  }).join('') : '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">Belum ada nama staf. Upload SPW atau isi Biodata dulu.</td></tr>';
+}
+
+async function saveTargetForm() {
+  const ym = $('fbTgMonth').value;
+  if (!ym) return setStatus('fbTgStatus', false, 'Pilih bulan dulu.');
+  const staff = {};
+  document.querySelectorAll('#fbTgStaff tr[data-key]').forEach(tr => {
+    staff[tr.dataset.key] = { name: tr.dataset.name, total: num(tr.querySelector('.fb-t-total').value), acc: num(tr.querySelector('.fb-t-acc').value), qoala: num(tr.querySelector('.fb-t-qoala').value) };
+  });
+  try {
+    await setDoc(doc(db, 'targets', ym), { store: num($('fbTgStore').value), device: num($('fbTgDevice').value), acc: num($('fbTgAcc').value), vas: num($('fbTgVas').value), staff, updatedAt: new Date().toISOString() });
+    delete targetCache[ym];
+    resetDashboardClientCache();
+    setStatus('fbTgStatus', true, 'Target ' + ym + ' tersimpan.');
+  } catch (e) { setStatus('fbTgStatus', false, 'Gagal menyimpan: ' + e.message); }
+}
+
+function resetDashboardClientCache() {
+  // dashboardData ada di script utama (let global), dibuat ulang saat tab Target dibuka
+  try { dashboardData = null; } catch (e) {}
+}
+
+const FLAT_LABEL = { 'Mac': 'Mac', 'iPhone': 'iPhone', 'iPad': 'iPad', 'Apple Watch': 'Apple Watch', 'Halo': 'Telkomsel', 'AirPods': 'AirPods', 'Indosat': 'Indosat' };
+function tierRowsHtml(list, cls) {
+  return list.map(t => `<div class="fb-grid2 ${cls}"><input type="text" inputmode="numeric" class="fb-min" placeholder="Minimal harga" value="${t.min ? fmt(t.min) : ''}"><input type="text" inputmode="numeric" class="fb-rate" placeholder="Insentif" value="${t.rate ? fmt(t.rate) : ''}"></div>`).join('');
+}
+function addTunjRow(name, amount) {
+  const div = document.createElement('div');
+  div.className = 'fb-grid-tunj';
+  div.innerHTML = `<input type="text" class="fb-tj-name" list="fbUsNameList" placeholder="Nama staf" value="${esc(name)}"><input type="text" inputmode="numeric" class="fb-tj-amt" placeholder="Jumlah" value="${amount ? fmt(amount) : ''}"><button type="button" class="btn-wa-lob-del" title="Hapus">✕</button>`;
+  div.querySelector('button').addEventListener('click', () => div.remove());
+  $('fbBnTunj').appendChild(div);
+}
+async function loadBonusForm() {
+  const cfg = await getBonusCfg();
+  $('fbBnPokok').value = fmt(cfg.gajiPokok);
+  $('fbBnFlat').innerHTML = L.FLAT_ORDER.map(k => `<div><label style="margin-top:4px;">${FLAT_LABEL[k]}</label><input type="text" inputmode="numeric" data-flat="${esc(k)}" value="${(cfg.flat || {})[k] ? fmt(cfg.flat[k]) : ''}"></div>`).join('');
+  $('fbBnAcc').innerHTML = tierRowsHtml((cfg.accTiers || DEFAULT_BONUS.accTiers), 'fb-tier-acc');
+  $('fbBnProt').innerHTML = tierRowsHtml((cfg.protTiers || DEFAULT_BONUS.protTiers), 'fb-tier-prot');
+  $('fbBnTunj').innerHTML = '';
+  const tj = cfg.tunjangan || {};
+  Object.keys(tj).forEach(k => addTunjRow(k, tj[k]));
+}
+async function saveBonusForm() {
+  const flat = {};
+  document.querySelectorAll('#fbBnFlat input[data-flat]').forEach(i => { flat[i.dataset.flat] = num(i.value); });
+  const tiers = sel => Array.from(document.querySelectorAll(sel)).map(r => ({ min: num(r.querySelector('.fb-min').value), rate: num(r.querySelector('.fb-rate').value) }));
+  const tunjangan = {};
+  document.querySelectorAll('#fbBnTunj .fb-grid-tunj').forEach(r => {
+    const n = r.querySelector('.fb-tj-name').value.trim();
+    if (n) tunjangan[L.staffKey(n)] = num(r.querySelector('.fb-tj-amt').value);
+  });
+  const btn = $('fbBnSave'); btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'config', 'bonus'), { flat, accTiers: tiers('.fb-tier-acc'), protTiers: tiers('.fb-tier-prot'), gajiPokok: num($('fbBnPokok').value), tunjangan, updatedAt: new Date().toISOString() });
+    await recomputePayroll();
+    setStatus('fbBnStatus', true, 'Tersimpan. Slip gaji sudah dihitung ulang.');
+  } catch (e) { setStatus('fbBnStatus', false, 'Gagal: ' + e.message); }
+  finally { btn.disabled = false; }
+}
+
+async function refreshUserList() {
+  try {
+    const list = await listCollection('users');
+    $('fbUserList').innerHTML = list.length ? list.map(u => `
+      <div class="fb-user-row"><div><b>${esc(u.name || '-')}</b><small>${esc(u.username || '')} · ${u.role === 'admin' ? 'Admin' : 'Staf'}</small></div>
+      ${u.id === ME.uid ? '<small style="color:var(--text-muted)">Kamu</small>' : `<button type="button" class="lfl-del" data-uid="${esc(u.id)}">Cabut Akses</button>`}</div>`).join('')
+      : '<div style="color:var(--text-muted);font-size:12px;">Belum ada akun.</div>';
+    $('fbUserList').querySelectorAll('button[data-uid]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('Cabut akses akun ini? Akun tidak bisa membuka portal lagi.')) return;
+      await deleteDoc(doc(db, 'users', b.dataset.uid));
+      refreshUserList();
+    }));
+    const names = await knownStaffNames((await getMeta()).activeYm);
+    $('fbUsNameList').innerHTML = Object.values(names).map(n => `<option value="${esc(n)}">`).join('');
+  } catch (e) { $('fbUserList').textContent = 'Gagal memuat akun: ' + e.message; }
+}
+
+async function createUserAccount() {
+  const name = $('fbUsName').value.trim();
+  const username = $('fbUsUser').value.trim().toLowerCase();
+  const pass = $('fbUsPass').value;
+  const role = $('fbUsRole').value;
+  if (!name || !username) return setStatus('fbUsStatus', false, 'Nama staf dan username wajib diisi.');
+  if (!/^[a-z0-9._-]{3,}$/.test(username)) return setStatus('fbUsStatus', false, 'Username minimal 3 karakter: huruf kecil, angka, titik, minus, atau garis bawah.');
+  if (pass.length < 6) return setStatus('fbUsStatus', false, 'Password minimal 6 karakter.');
+  const btn = $('fbUsCreate'); btn.disabled = true;
+  let sec = null;
+  try {
+    sec = initializeApp(FIREBASE_CONFIG, 'create-' + Date.now());
+    const secAuth = initializeAuth(sec, { persistence: inMemoryPersistence });
+    const cred = await createUserWithEmailAndPassword(secAuth, usernameToEmail(username), pass);
+    await setDoc(doc(db, 'users', cred.user.uid), { name, staffKey: L.staffKey(name), username, role, createdAt: tsNow() });
+    await signOut(secAuth);
+    setStatus('fbUsStatus', true, 'Akun ' + username + ' dibuat. Beri tahu password awalnya ke ' + name + '.');
+    $('fbUsName').value = ''; $('fbUsUser').value = ''; $('fbUsPass').value = '';
+    refreshUserList();
+  } catch (e) {
+    const c = e && e.code || '';
+    setStatus('fbUsStatus', false, c.indexOf('email-already-in-use') !== -1 ? 'Username sudah dipakai.' : ('Gagal: ' + (e.message || c)));
+  } finally {
+    btn.disabled = false;
+    if (sec) deleteApp(sec).catch(() => {});
+  }
+}
+
+async function migrateFromOldApi() {
+  if (!confirm('Ambil link, biodata, dan jadwal dari Apps Script lama? Data dengan ID yang sama akan ditimpa.')) return;
+  const btn = $('fbMigOld'); btn.disabled = true;
+  const get = async (q) => { const r = await window.__nativeFetch(OLD_API_URL + '?' + q, { redirect: 'follow' }); return r.json(); };
+  try {
+    setStatus('fbMigOldStatus', true, 'Mengambil data dari Apps Script...');
+    const [lk, bd, sc] = await Promise.all([get('action=getLinks'), get('action=getBiodata'), get('action=getSchedule&startDate=2000-01-01&endDate=2100-12-31')]);
+    const ops = [];
+    let t = tsNow();
+    (lk.links || []).forEach(l => ops.push({ type: 'set', ref: doc(db, 'links', String(l.id)), data: { title: l.title || '', desc: l.desc || '', cat: l.cat || 'Lainnya', category: l.cat || 'Lainnya', icon: l.icon || '', url: l.url || '', createdAt: t++ } }));
+    (bd.biodata || []).forEach(b => ops.push({ type: 'set', ref: doc(db, 'biodata', String(b.id)), data: { name: b.name || '', role: b.role || '', nik: b.nik || '', joinDate: b.joinDate || '', wa: b.wa || '', dob: b.dob || '', shirt: b.shirt || '', address: b.address || '', photo: b.photo || '', createdAt: t++ } }));
+    const sched = sc.schedule || {};
+    Object.keys(sched).forEach(date => { if (/^\d{4}-\d{2}-\d{2}$/.test(date)) ops.push({ type: 'set', ref: doc(db, 'schedule', date), data: { data: sched[date] } }); });
+    await commitOps(ops);
+    setStatus('fbMigOldStatus', true, 'Selesai: ' + (lk.links || []).length + ' link, ' + (bd.biodata || []).length + ' biodata, ' + Object.keys(sched).length + ' hari jadwal.');
+  } catch (e) {
+    setStatus('fbMigOldStatus', false, 'Gagal: ' + e.message + '. Pastikan Apps Script lama masih ter-deploy.');
+  } finally { btn.disabled = false; }
+}
+
+async function importFlatRaw() {
+  const files = Array.from($('fbMigRaw').files || []);
+  if (!files.length) return setStatus('fbMigRawStatus', false, 'Pilih file dulu.');
+  const btn = $('fbMigRawBtn'); btn.disabled = true;
+  try {
+    setStatus('fbMigRawStatus', true, 'Membaca file...');
+    let records = [];
+    for (const f of files) records = records.concat(L.parseFlatRawSheet(await window.readExcelFile(f)));
+    if (!records.length) throw new Error('Tidak ada baris penjualan yang terbaca. Pastikan kolom A berisi tanggal dan kolom C nama staf.');
+    const before = await getMeta(true);
+    const yms = await replaceMonths(records, { setActive: !before.activeYm });
+    const after = await getMeta(true);
+    if (after.activeYm && yms.indexOf(after.activeYm) !== -1) await recomputePayroll();
+    resetDashboardClientCache();
+    setStatus('fbMigRawStatus', true, 'Tersimpan ' + records.length + ' item untuk ' + yms.join(', ') + '.');
+  } catch (e) {
+    setStatus('fbMigRawStatus', false, 'Gagal: ' + e.message);
+  } finally { btn.disabled = false; }
+}
+
   </script>
 </body>
 </html>
