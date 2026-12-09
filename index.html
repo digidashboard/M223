@@ -268,6 +268,77 @@ window.DigimapLogic = (function () {
     return list;
   }
 
+
+  // ---------- SALES RETURN ----------
+  // File "Sales Return Item Wise": baris item "SKU / Nama", baris tanggal, lalu baris data
+  // [No Retur, No Invoice, Counter, ID Kasir/Staf, Customer, Qty, Harga, ..., Nilai Retur]
+  function parseSalesReturn(rows) {
+    var out = [], curSku = '', curName = '', curDate = '';
+    for (var i = 0; i < (rows || []).length; i++) {
+      var r = rows[i] || [];
+      var a = String(r[0] === undefined || r[0] === null ? '' : r[0]).trim();
+      if (!a) continue;
+      if (/^(Total For|Grand Total|Page)/i.test(a) || String(r[1]).trim() === 'Date') continue;
+      var iso = toIsoDate(a);
+      if (iso && /^\d{1,2}[-\/]\d{1,2}[-\/]\d{4}$|^\d{4}-\d{2}-\d{2}$/.test(a)) { curDate = iso; continue; }
+      if (a.indexOf(' / ') !== -1 && (r[1] === '' || r[1] === undefined)) {
+        var parts = a.split(' / ');
+        curSku = parts[0].trim(); curName = parts.slice(1).join(' / ').trim();
+        continue;
+      }
+      var invoice = String(r[1] === undefined ? '' : r[1]).trim();
+      var staffId = String(r[3] === undefined ? '' : r[3]).trim();
+      if (!invoice || !curDate) continue;
+      var qty = Math.abs(parseIndonesianNumber(r[5])) || 1;
+      var val = parseIndonesianNumber(r[10]);
+      if (isNaN(val) || !val) val = parseIndonesianNumber(r[9]);
+      if (isNaN(val) || !val) val = (parseIndonesianNumber(r[6]) || 0) * qty - (parseIndonesianNumber(r[8]) || 0);
+      if (!val) continue;
+      out.push({ retNo: a, invoice: invoice, staffId: staffId, qty: qty, value: Math.abs(val), retDate: curDate, sku: curSku, name: curName });
+    }
+    return out;
+  }
+
+  // Cocokkan retur dengan nota awal di data SPW lewat nomor invoice + SKU:
+  // tanggal, staf, dan kategori diambil dari baris nota awal.
+  function resolveReturns(parsed, salesRows, skuMap) {
+    skuMap = skuMap || {};
+    var idToName = {}, byInvoice = {};
+    (salesRows || []).forEach(function (r) {
+      if (r.rt) return;
+      if (r.s && !idToName[r.s]) idToName[r.s] = r.n;
+      if (r.i) (byInvoice[r.i] = byInvoice[r.i] || []).push(r);
+    });
+    var out = [], matched = 0, unknownStaff = 0;
+    parsed.forEach(function (x) {
+      var up = x.name.toUpperCase();
+      if (EXCLUDED_PRODUCT_KEYWORDS.some(function (kw) { return up.indexOf(kw) !== -1; })) return;
+      var cands = byInvoice[x.invoice] || [];
+      var orig = null;
+      for (var j = 0; j < cands.length && !orig; j++) if (cands[j].k && cands[j].k === x.sku) orig = cands[j];
+      for (var j2 = 0; j2 < cands.length && !orig; j2++) if (String(cands[j2].p).toUpperCase() === up) orig = cands[j2];
+      if (orig) matched++;
+      var unit = x.value / x.qty;
+      var category = orig ? orig.c : null;
+      if (!category) {
+        category = skuMap[x.sku];
+        var smart = mapCategory('', '', x.name + ' ' + x.sku);
+        if (['Halo', 'Indosat', 'XL', 'Proteksi'].indexOf(smart) !== -1) category = smart;
+        else if (smart === 'Accessories') category = 'Accessories';
+        else if (!category) category = smart;
+        if (DEVICE_CATS.indexOf(category) !== -1 && unit < 2500000) category = 'Accessories';
+        if (category === 'AirPods' && unit < 1500000) category = 'Accessories';
+      }
+      // Staf diambil dari nota awal (ID di file retur biasanya ID SPV/kasir)
+      var name = orig ? orig.n : (idToName[x.staffId] || '');
+      if (!name) { name = x.staffId; unknownStaff++; }
+      for (var q = 0; q < x.qty; q++) {
+        out.push({ date: orig ? orig.date : x.retDate, retDate: x.retDate, s: orig ? orig.s : x.staffId, n: name, p: x.name, k: x.sku, i: x.invoice, a: -unit, c: category, rt: 1, rn: x.retNo });
+      }
+    });
+    return { records: out, matched: matched, total: parsed.length, unknownStaff: unknownStaff };
+  }
+
   function whichGroup(cat) {
     for (var g = 0; g < GROUPS.length; g++) { if (GROUPS[g][1].indexOf(cat) !== -1) return GROUPS[g][0]; }
     return null;
@@ -293,8 +364,9 @@ window.DigimapLogic = (function () {
       var s = staffMap[key];
       s.sales += r.a;
       var cat = r.c; if (CATS.indexOf(cat) === -1) cat = 'Accessories';
-      s['qty_' + cat] += 1; s['sales_' + cat] += r.a;
-      if (bonusCfg) s.bonus += getBonus(cat, r.a, flat, accT, protT);
+      s['qty_' + cat] += r.rt ? -1 : 1; s['sales_' + cat] += r.a;
+      // Retur membatalkan insentif nota awal (dihitung dari nilai barang yang diretur)
+      if (bonusCfg) s.bonus += r.rt ? -getBonus(cat, Math.abs(r.a), flat, accT, protT) : getBonus(cat, r.a, flat, accT, protT);
       var g = whichGroup(cat); if (g) groupSales[g] += r.a;
     });
     order.sort(function (a, b) { return staffMap[b].sales - staffMap[a].sales; });
@@ -487,7 +559,7 @@ window.DigimapLogic = (function () {
   return {
     CATS: CATS, FLAT_ORDER: FLAT_ORDER, displayName: displayName, staffKey: staffKey, toIsoDate: toIsoDate,
     mapCategory: mapCategory, parseIndonesianNumber: parseIndonesianNumber, buildSkuMap: buildSkuMap,
-    parseSpw: parseSpw, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
+    parseSpw: parseSpw, parseSalesReturn: parseSalesReturn, resolveReturns: resolveReturns, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
     computeDashboard: computeDashboard, computeDailySales: computeDailySales, computeClosingReport: computeClosingReport,
     computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computePayroll: computePayroll, monthSummary: monthSummary
   };
@@ -1641,6 +1713,7 @@ window.DigimapLogic = (function () {
       <label>1. File SPW (Sales)</label><input type="file" id="fileSPW" accept=".xlsx, .xls, .csv">
       <label>2. File MSR (SKU Info)</label><input type="file" id="fileMSR" accept=".xlsx, .xls, .csv">
       <label>3. File Stock Position</label><input type="file" id="fileSTOCK" accept=".xlsx, .xls, .csv">
+      <label>4. File Sales Return</label><input type="file" id="fileRETURN" accept=".xlsx, .xls, .csv">
       <button id="btnUpload" class="btn-primary" onclick="uploadData()">Sinkronisasi Data</button>
       <div id="status"></div>
     </div>
@@ -1649,6 +1722,7 @@ window.DigimapLogic = (function () {
       <p style="text-align:center; font-size:12px; color:var(--text-muted); margin-bottom: 20px;">Upload SPW tahun lalu (boleh banyak bulan sekaligus) agar bisa dibandingkan di tab LFL.</p>
       <label>1. File SPW Historis (Sales)</label><input type="file" id="fileLflSPW" accept=".xlsx, .xls, .csv">
       <label>2. File MSR Historis (opsional)</label><input type="file" id="fileLflMSR" accept=".xlsx, .xls, .csv">
+      <label>3. File Sales Return Historis (opsional)</label><input type="file" id="fileLflRET" accept=".xlsx, .xls, .csv">
       <button id="btnUploadLfl" class="btn-primary" onclick="uploadLflData()">Simpan Data Historis</button>
       <div id="statusLfl" style="margin-top:14px;text-align:center;font-weight:500;font-size:13px;"></div>
       <div style="margin-top:18px;font-size:13px;font-weight:600;">Periode tersimpan</div>
@@ -5353,10 +5427,11 @@ window.DigimapLogic = (function () {
       const fSpw = document.getElementById('fileSPW').files[0];
       const fMsr = document.getElementById('fileMSR').files[0];
       const fStock = document.getElementById('fileSTOCK').files[0];
+      const fRet = document.getElementById('fileRETURN') ? document.getElementById('fileRETURN').files[0] : null;
       const statusEl = document.getElementById('status');
       const btn = document.getElementById('btnUpload');
 
-      if (!fSpw && !fMsr && !fStock) {
+      if (!fSpw && !fMsr && !fStock && !fRet) {
         statusEl.style.color = 'var(--accent-red)';
         statusEl.innerText = 'Pilih minimal 1 file Excel/CSV terlebih dahulu.';
         return;
@@ -5368,10 +5443,11 @@ window.DigimapLogic = (function () {
       statusEl.innerText = 'Membaca file spreadsheet...';
 
       try {
-        const [spwRows, msrRows, stockRows] = await Promise.all([
+        const [spwRows, msrRows, stockRows, retRows] = await Promise.all([
           readExcelFile(fSpw),
           readExcelFile(fMsr),
-          readExcelFile(fStock)
+          readExcelFile(fStock),
+          readExcelFile(fRet)
         ]);
 
         statusEl.innerText = 'Mengirim data ke server...';
@@ -5384,7 +5460,8 @@ window.DigimapLogic = (function () {
             action: 'syncExcel',
             spw: spwRows,
             msr: msrRows,
-            stock: stockRows
+            stock: stockRows,
+            ret: retRows
           })
         });
 
@@ -6080,25 +6157,25 @@ window.DigimapLogic = (function () {
       };
 
       window.uploadLflData = async function () {
-        const fSpw = el('fileLflSPW').files[0], fMsr = el('fileLflMSR').files[0];
+        const fSpw = el('fileLflSPW').files[0], fMsr = el('fileLflMSR').files[0], fRet = el('fileLflRET') ? el('fileLflRET').files[0] : null;
         const st = el('statusLfl'), btn = el('btnUploadLfl');
-        if (!fSpw) { st.style.color = 'var(--accent-red)'; st.innerText = 'Pilih file SPW historis dulu.'; return; }
+        if (!fSpw && !fRet) { st.style.color = 'var(--accent-red)'; st.innerText = 'Pilih file SPW historis dulu.'; return; }
         btn.disabled = true; const btnProg = ProgressLoader.button(btn, 'Mengunggah...');
         st.style.color = 'var(--text-muted)'; st.innerText = 'Membaca file spreadsheet...';
         try {
-          const rows = await Promise.all([readExcelFile(fSpw), readExcelFile(fMsr)]);
+          const rows = await Promise.all([readExcelFile(fSpw), readExcelFile(fMsr), readExcelFile(fRet)]);
           st.innerText = 'Mengirim data ke server...';
           const res = await fetch(API_URL, {
             method: 'POST', redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify({ action: 'syncExcelLfl', spw: rows[0], msr: rows[1] })
+            body: JSON.stringify({ action: 'syncExcelLfl', spw: rows[0], msr: rows[1], ret: rows[2] })
           });
           const r = await res.json();
           if (r && r.success) {
             st.style.color = 'var(--accent-green)'; st.innerText = r.message || 'Data historis tersimpan.';
             Object.keys(lflCache).forEach(function (k) { delete lflCache[k]; });
             lflMonths = [];
-            el('fileLflSPW').value = ''; el('fileLflMSR').value = '';
+            el('fileLflSPW').value = ''; el('fileLflMSR').value = ''; if (el('fileLflRET')) el('fileLflRET').value = '';
             renderLflAdminList(true);
           } else {
             st.style.color = 'var(--accent-red)'; st.innerText = (r && r.message) || 'Gagal menyimpan data historis.';
@@ -6355,7 +6432,8 @@ async function replaceMonths(records, opts) {
   const ops = [];
   for (const ym of Object.keys(byYm)) {
     const old = await getDocs(query(collection(db, 'sales'), where('ym', '==', ym)));
-    old.forEach(d => ops.push({ type: 'delete', ref: d.ref }));
+    // Dokumen retur (id diawali "ret-") disimpan terpisah, jangan ikut terhapus saat SPW diupload ulang
+    old.forEach(d => { if (String(d.id).indexOf('ret-') !== 0) ops.push({ type: 'delete', ref: d.ref }); });
     const byDate = {};
     byYm[ym].forEach(r => { (byDate[r.date] = byDate[r.date] || []).push({ s: r.s, n: r.n, p: r.p, k: r.k, i: r.i, a: r.a, c: r.c }); });
     Object.keys(byDate).forEach(date => ops.push({ type: 'set', ref: doc(db, 'sales', date), data: { date, ym, rows: byDate[date] } }));
@@ -6526,19 +6604,29 @@ const handlers = {
       await recomputePayroll();
       msg.push('Sales: ' + records.length + ' item (' + yms.join(', ') + ')');
     }
+    if (p.ret && p.ret.length) {
+      msg.push(await applySalesReturn(p.ret, skuMap));
+    }
     if (p.stock && p.stock.length) {
       const items = L.parseStock(p.stock);
       await setDoc(doc(db, 'soh', 'current'), { items, updatedAt: new Date().toISOString() });
       msg.push('Stok: ' + items.length + ' artikel');
     }
     clearCaches();
+    if (p.ret && p.ret.length && !(p.spw && p.spw.length)) await recomputePayroll();
     return { success: true, message: 'Sinkronisasi berhasil. ' + msg.join(' · ') };
   },
   async syncExcelLfl(p) {
     requireAdmin();
-    if (!p.spw || !p.spw.length) return { success: false, message: 'File SPW historis kosong atau format tidak terbaca.' };
+    const hasSpw = !!(p.spw && p.spw.length), hasRet = !!(p.ret && p.ret.length);
+    if (!hasSpw && !hasRet) return { success: false, message: 'File SPW historis kosong atau format tidak terbaca.' };
     const s = await getDoc(doc(db, 'config', 'skuMap'));
     const skuMap = Object.assign({}, s.exists() ? (s.data().map || {}) : {}, L.buildSkuMap(p.msr || []));
+    const meta0 = await getMeta(true);
+    if (!hasSpw) {
+      const txt = await applySalesReturn(p.ret, skuMap, { skipYm: meta0.activeYm });
+      return { success: true, message: txt };
+    }
     let records = L.parseSpw(p.spw, skuMap);
     if (!records.length) return { success: false, message: 'Tidak ada baris transaksi valid yang ditemukan di file SPW.' };
     const meta = await getMeta(true);
@@ -6546,7 +6634,8 @@ const handlers = {
     records = records.filter(r => r.date.slice(0, 7) !== meta.activeYm);
     if (!records.length) return { success: false, message: 'Semua data di file ini milik bulan aktif (' + meta.activeYm + '). Upload bulan aktif lewat Sinkronisasi Data.' };
     const yms = await replaceMonths(records, {});
-    return { success: true, months: yms, message: 'Data LFL berhasil disimpan untuk periode: ' + yms.join(', ') + ' (' + records.length + ' item).' + (skipped ? ' ' + skipped + ' item bulan aktif dilewati.' : '') };
+    const retTxt = hasRet ? ' ' + (await applySalesReturn(p.ret, skuMap, { skipYm: meta.activeYm })) + '.' : '';
+    return { success: true, months: yms, message: 'Data LFL berhasil disimpan untuk periode: ' + yms.join(', ') + ' (' + records.length + ' item).' + (skipped ? ' ' + skipped + ' item bulan aktif dilewati.' : '') + retTxt };
   },
   async getLflMonths() {
     const meta = await getMeta();
@@ -7158,6 +7247,48 @@ function installDemoGuards() {
     clone.addEventListener('click', e => { e.preventDefault(); toast(); });
     el.parentNode.replaceChild(clone, el);
   });
+}
+
+
+// =========================================================
+// SALES RETURN: dikurangkan di tanggal & atas nama staf nota awal (dicocokkan lewat nomor invoice)
+// Disimpan sebagai dokumen "ret-<bulan retur>-<bulan nota>" di koleksi sales,
+// sehingga upload ulang SPW tidak menghapusnya.
+// =========================================================
+async function applySalesReturn(retRows, skuMap, opts) {
+  opts = opts || {};
+  let parsed = L.parseSalesReturn(retRows);
+  // Upload historis LFL tidak boleh menimpa retur bulan aktif
+  if (opts.skipYm) parsed = parsed.filter(x => x.retDate.slice(0, 7) !== opts.skipYm);
+  if (!parsed.length) return 'Retur: tidak ada baris yang terbaca' + (opts.skipYm ? ' (retur bulan aktif diupload lewat Sinkronisasi Data)' : '');
+  if (!skuMap) { const s = await getDoc(doc(db, 'config', 'skuMap')); skuMap = s.exists() ? (s.data().map || {}) : {}; }
+  // Data SPW bulan retur dan 2 bulan sebelumnya, untuk mencari nota awal
+  const retYms = Array.from(new Set(parsed.map(x => x.retDate.slice(0, 7))));
+  const lookYms = new Set();
+  retYms.forEach(ym => {
+    let [y, m] = ym.split('-').map(Number);
+    for (let k = 0; k < 3; k++) { lookYms.add(y + '-' + String(m).padStart(2, '0')); m--; if (m < 1) { m = 12; y--; } }
+  });
+  Object.keys(monthCache).forEach(k => delete monthCache[k]);
+  const salesRows = [].concat.apply([], await Promise.all(Array.from(lookYms).map(ym => loadMonth(ym, true))));
+  const res = L.resolveReturns(parsed, salesRows, skuMap);
+
+  const ops = [];
+  for (const rym of retYms) {
+    const old = await getDocs(query(collection(db, 'sales'), where(documentId(), '>=', 'ret-' + rym + '-'), where(documentId(), '<=', 'ret-' + rym + '-~')));
+    old.forEach(d => ops.push({ type: 'delete', ref: d.ref }));
+  }
+  const groups = {};
+  res.records.forEach(r => {
+    const id = 'ret-' + r.retDate.slice(0, 7) + '-' + r.date.slice(0, 7);
+    (groups[id] = groups[id] || { ym: r.date.slice(0, 7), rows: [] }).rows.push({ date: r.date, s: r.s, n: r.n, p: r.p, k: r.k, i: r.i, a: r.a, c: r.c, rt: 1, rn: r.rn, rd: r.retDate });
+  });
+  Object.keys(groups).forEach(id => ops.push({ type: 'set', ref: doc(db, 'sales', id), data: { date: '', ym: groups[id].ym, rows: groups[id].rows, kind: 'return' } }));
+  await commitOps(ops);
+  clearCaches();
+  let txt = 'Retur: ' + res.records.length + ' item (' + res.matched + '/' + res.total + ' cocok dengan nota awal)';
+  if (res.matched < res.total) txt += '. Nota yang tidak ditemukan dicatat di tanggal retur';
+  return txt;
 }
 
   </script>
