@@ -339,6 +339,62 @@ window.DigimapLogic = (function () {
     return { records: out, matched: matched, total: parsed.length, unknownStaff: unknownStaff };
   }
 
+
+  // ---------- PERBANDINGAN MINGGUAN (sama seperti sheet Detail Trend) ----------
+  // mode 'sunsat': minggu berakhir Sabtu, dipotong per bulan (tanggal 1 = awal minggu pertama)
+  // mode 'monsun': Senin–Minggu penuh (boleh melewati batas bulan)
+  var WEEK_CATS = ['iPhone','iPad','Apple Watch','Mac','Proteksi','Halo','Indosat','AirPods','Accessories'];
+  function isoAdd(iso, n) { var d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return isoFromDate(d); }
+  function weekOf(iso, mode) {
+    var d = new Date(iso + 'T00:00:00');
+    if (mode === 'monsun') {
+      var diff = d.getDay() === 0 ? -6 : 1 - d.getDay();
+      var mon = isoAdd(iso, diff);
+      return { start: mon, end: isoAdd(mon, 6) };
+    }
+    var dow = (d.getDay() + 6) % 7;                 // Senin=0 .. Minggu=6
+    var daysToSat = (5 - dow + 7) % 7;
+    var end = isoAdd(iso, daysToSat);
+    var start = isoAdd(end, -6);
+    var mStart = iso.slice(0, 8) + '01';
+    var mEnd = isoFromDate(new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)), 0));
+    if (start < mStart) start = mStart;
+    if (end > mEnd) end = mEnd;
+    return { start: start, end: end };
+  }
+  function emptyWeek(w) {
+    var o = { start: w.start, end: w.end, total: { qty: 0, sales: 0 }, cats: {} };
+    WEEK_CATS.forEach(function (c) { o.cats[c] = { qty: 0, sales: 0 }; });
+    return o;
+  }
+  // rows: data bulan ini + bulan sebelumnya (+ sesudahnya untuk Senin–Minggu)
+  function computeWeekly(rows, ym, mode) {
+    var map = {};
+    rows.forEach(function (r) {
+      if (!r.date) return;
+      var w = weekOf(r.date, mode);
+      var key = w.start;
+      if (!map[key]) map[key] = emptyWeek(w);
+      var cat = WEEK_CATS.indexOf(r.c) !== -1 ? r.c : 'Accessories';
+      var q = r.rt ? -1 : 1;
+      map[key].cats[cat].qty += q; map[key].cats[cat].sales += Number(r.a) || 0;
+      map[key].total.qty += q; map[key].total.sales += Number(r.a) || 0;
+    });
+    // daftar minggu yang menyentuh bulan ym (termasuk yang belum ada transaksi)
+    var mStart = ym + '-01';
+    var mEnd = isoFromDate(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0));
+    var weeks = [], seen = {};
+    for (var d = mStart; d <= mEnd; d = isoAdd(d, 1)) {
+      var w = weekOf(d, mode);
+      if (!seen[w.start]) { seen[w.start] = 1; weeks.push(map[w.start] || emptyWeek(w)); }
+    }
+    // minggu pembanding sebelum minggu pertama
+    var prevOfFirst = weekOf(isoAdd(weeks[0].start, -1), mode);
+    var prev0 = map[prevOfFirst.start] || emptyWeek(prevOfFirst);
+    weeks.forEach(function (w, i) { w.prev = i === 0 ? prev0 : weeks[i - 1]; });
+    return { weeks: weeks, cats: WEEK_CATS.map(function (c) { return { key: c, label: displayName(c) }; }) };
+  }
+
   function whichGroup(cat) {
     for (var g = 0; g < GROUPS.length; g++) { if (GROUPS[g][1].indexOf(cat) !== -1) return GROUPS[g][0]; }
     return null;
@@ -561,7 +617,7 @@ window.DigimapLogic = (function () {
     mapCategory: mapCategory, parseIndonesianNumber: parseIndonesianNumber, buildSkuMap: buildSkuMap,
     parseSpw: parseSpw, parseSalesReturn: parseSalesReturn, resolveReturns: resolveReturns, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
     computeDashboard: computeDashboard, computeDailySales: computeDailySales, computeClosingReport: computeClosingReport,
-    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computePayroll: computePayroll, monthSummary: monthSummary
+    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computeWeekly: computeWeekly, computePayroll: computePayroll, monthSummary: monthSummary
   };
 })();
 
@@ -1754,6 +1810,34 @@ window.DigimapLogic = (function () {
     .ideal-col { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
     .ideal-col-right { border-left:1px solid #DCE1E8; padding-left:12px; }
     #storeView > .mini-grid .ideal-tile { grid-column:1 / -1; }
+    /* ===== LFL mingguan ===== */
+    .wow-view-seg { margin-bottom:12px; }
+    .wow-bars { display:grid; gap:6px; align-items:end; height:150px; }
+    .wow-bar { display:flex; flex-direction:column; align-items:center; gap:4px; height:100%; background:none; border:none; cursor:pointer; padding:0; font:inherit; color:inherit; }
+    .wow-bar-val { font-size:10px; color:var(--text-muted); font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .wow-bar-track { flex:1; width:100%; max-width:46px; display:flex; align-items:flex-end; }
+    .wow-bar-fill { width:100%; background:#C9DDF8; border-radius:7px 7px 3px 3px; transition:height .4s ease, background .2s; }
+    .wow-bar.active .wow-bar-fill { background:var(--primary); }
+    .wow-bar.active .wow-bar-val, .wow-bar.active .wow-bar-lbl { color:var(--primary); }
+    .wow-bar-lbl { font-size:11px; font-weight:600; color:var(--text-muted); }
+    .wow-hint { text-align:center; font-size:11px; color:var(--text-muted); margin-top:8px; }
+    .wow-table { padding:14px 12px; }
+    .wow-row { display:grid; grid-template-columns:minmax(0, 1.25fr) 34px minmax(0, 1.2fr) minmax(0, 1.25fr); gap:6px; align-items:center; padding:9px 2px; border-bottom:1px solid var(--border); font-size:12.5px; }
+    .wow-row:last-child { border-bottom:none; }
+    .wow-head { font-size:10.5px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:.3px; padding-top:0; }
+    .wow-total { background:var(--primary-soft); border-radius:10px; border-bottom:none; margin-bottom:2px; padding-left:8px; padding-right:8px; font-weight:700; }
+    .wow-cat { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .wow-qty { text-align:center; font-variant-numeric:tabular-nums; }
+    .wow-sales { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+    .wow-diff { text-align:right; font-variant-numeric:tabular-nums; font-size:11.5px; }
+    .wow-diff .lfl-badge { margin-top:3px; padding:2px 7px; font-size:10.5px; }
+    .wow-muted { color:var(--text-muted); }
+    @media (min-width:1024px) {
+      #wowBody { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); column-gap:20px; align-items:start; }
+      #wowBody .wow-table { grid-column:1 / -1; }
+      .wow-row { grid-template-columns:minmax(0,2fr) 60px minmax(0,1.5fr) minmax(0,1.5fr); font-size:13.5px; }
+      .wow-view-seg { max-width:420px; }
+    }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6490,6 +6574,7 @@ function applyRoleUi() {
   }
 
   buildProfileTab();
+  buildWowView();
   if (canSeeAdmin()) buildAdminPanel();
   if (isDemo()) installDemoGuards();
   if (isAdmin()) syncBiodataPublic();
@@ -7812,6 +7897,153 @@ function openBioSheet(id) {
   ov.classList.add('open');
 }
 function closeBioSheet() { const ov = $('bioSheet'); if (ov) ov.classList.remove('open'); }
+
+
+// =========================================================
+// TAB LFL: tampilan perbandingan MINGGUAN (minggu ke minggu)
+// =========================================================
+let wowMode = 'sunsat';
+let wowYm = '';
+let wowSel = -1;
+let wowData = null;
+
+function prevYm(ym, k) { let [y, m] = ym.split('-').map(Number); m -= k; while (m < 1) { m += 12; y--; } return y + '-' + String(m).padStart(2, '0'); }
+function nextYm(ym) { let [y, m] = ym.split('-').map(Number); m++; if (m > 12) { m = 1; y++; } return y + '-' + String(m).padStart(2, '0'); }
+function shortDate(iso) { const b = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']; return Number(iso.slice(8, 10)) + ' ' + b[Number(iso.slice(5, 7)) - 1]; }
+function fullDate(iso) { return iso.slice(8, 10) + '-' + iso.slice(5, 7) + '-' + iso.slice(0, 4); }
+
+window.setLflView = function (view) {
+  $('lflViewYoy').classList.toggle('active', view === 'yoy');
+  $('lflViewWow').classList.toggle('active', view === 'wow');
+  $('lflYoyWrap').style.display = view === 'yoy' ? '' : 'none';
+  $('wowWrap').style.display = view === 'wow' ? '' : 'none';
+  if (view === 'wow') loadWow();
+};
+window.setWowMode = function (m) {
+  wowMode = m; wowSel = -1;
+  $('wowModeSunSat').classList.toggle('active', m === 'sunsat');
+  $('wowModeMonSun').classList.toggle('active', m === 'monsun');
+  loadWow();
+};
+window.onWowMonth = function (ym) { wowYm = ym; wowSel = -1; loadWow(); };
+window.selectWowWeek = function (i) { wowSel = i; renderWow(); };
+
+async function loadWow() {
+  const body = $('wowBody');
+  try {
+    const meta = await getMeta();
+    const months = Object.keys(meta.months || {}).sort().reverse();
+    if (!wowYm) wowYm = meta.activeYm || months[0] || todayIso().slice(0, 7);
+    const sel = $('wowMonthSelect');
+    const opts = Array.from(new Set([wowYm].concat(months))).sort().reverse();
+    const MONTHS = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    sel.innerHTML = opts.map(ym => `<option value="${ym}" ${ym === wowYm ? 'selected' : ''}>${MONTHS[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}</option>`).join('');
+    body.innerHTML = ProgressLoader.inline('Menghitung perbandingan mingguan...');
+    const yms = [prevYm(wowYm, 1), wowYm, nextYm(wowYm)];
+    const rows = [].concat.apply([], await Promise.all(yms.map(ym => loadMonth(ym))));
+    wowData = L.computeWeekly(rows, wowYm, wowMode);
+    if (wowSel < 0 || wowSel >= wowData.weeks.length) {
+      // default: minggu terakhir yang sudah ada transaksi
+      let last = 0;
+      wowData.weeks.forEach((w, i) => { if (w.total.qty !== 0 || w.total.sales !== 0) last = i; });
+      wowSel = last;
+    }
+    renderWow();
+  } catch (e) {
+    body.innerHTML = `<div class="lfl-empty">Gagal memuat data mingguan: ${esc(e.message)}</div>`;
+  }
+}
+
+function wowDiffHtml(cur, prev) {
+  const diff = cur - prev;
+  if (!prev && !cur) return { d: '<span class="wow-muted">-</span>', p: '' };
+  const d = `<span class="${diff > 0 ? 'lfl-pos' : (diff < 0 ? 'lfl-neg' : '')}">${diff > 0 ? '+' : (diff < 0 ? '−' : '')}${fmt(Math.abs(diff))}</span>`;
+  if (!prev) return { d, p: '' };
+  const pct = Math.round(diff / Math.abs(prev) * 100);
+  const cls = pct > 0 ? 'up' : (pct < 0 ? 'down' : 'flat');
+  return { d, p: `<span class="lfl-badge ${cls}">${pct > 0 ? '▲' : (pct < 0 ? '▼' : '•')} ${Math.abs(pct)}%</span>` };
+}
+
+function renderWow() {
+  const body = $('wowBody');
+  if (!wowData || !body) return;
+  const weeks = wowData.weeks, w = weeks[wowSel], pv = w.prev;
+  const maxSales = Math.max(1, ...weeks.map(x => Math.abs(x.total.sales)));
+  const t = wowDiffHtml(w.total.sales, pv.total.sales);
+
+  const bars = weeks.map((x, i) => `
+    <button type="button" class="wow-bar ${i === wowSel ? 'active' : ''}" onclick="selectWowWeek(${i})" title="${fullDate(x.start)} s/d ${fullDate(x.end)}">
+      <span class="wow-bar-val">${x.total.sales ? (Math.round(x.total.sales / 1e6)).toLocaleString('id-ID') + ' jt' : '-'}</span>
+      <span class="wow-bar-track"><span class="wow-bar-fill" style="height:${Math.max(3, Math.abs(x.total.sales) / maxSales * 100)}%"></span></span>
+      <span class="wow-bar-lbl">${Number(x.start.slice(8, 10))}–${Number(x.end.slice(8, 10))}</span>
+    </button>`).join('');
+
+  const rows = wowData.cats.map(c => {
+    const cur = w.cats[c.key], pr = pv.cats[c.key];
+    const dd = wowDiffHtml(cur.sales, pr.sales);
+    return `<div class="wow-row">
+      <div class="wow-cat">${esc(c.label)}</div>
+      <div class="wow-qty">${cur.qty ? fmt(cur.qty) : '-'}</div>
+      <div class="wow-sales">${cur.sales ? fmt(cur.sales) : '-'}</div>
+      <div class="wow-diff">${dd.d}${dd.p ? '<div>' + dd.p + '</div>' : ''}</div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div class="lfl-section lfl-full">
+      <h3>Total Sales per Minggu</h3>
+      <div class="wow-bars" style="grid-template-columns:repeat(${weeks.length}, 1fr);">${bars}</div>
+      <div class="wow-hint">Ketuk batang untuk memilih minggu</div>
+    </div>
+
+    <div class="lfl-hero lfl-full">
+      <div class="lfl-hero-label">${fullDate(w.start)} s/d ${fullDate(w.end)}</div>
+      <div class="lfl-hero-value">${'Rp ' + fmt(w.total.sales)}</div>
+      <div class="lfl-hero-row"><span>${fmt(w.total.qty)} item · minggu lalu Rp ${fmt(pv.total.sales)}</span>${t.p || ''}</div>
+      <div class="lfl-hero-row" style="margin-top:6px;"><span>Selisih (${shortDate(pv.start)}–${shortDate(pv.end)})</span><b>${t.d}</b></div>
+    </div>
+
+    <div class="lfl-section lfl-full wow-table">
+      <h3>Per Kategori</h3>
+      <div class="wow-row wow-head"><div>Kategori</div><div class="wow-qty">Qty</div><div class="wow-sales">Sales</div><div class="wow-diff">vs minggu lalu</div></div>
+      <div class="wow-row wow-total">
+        <div class="wow-cat">TOTAL</div>
+        <div class="wow-qty">${fmt(w.total.qty)}</div>
+        <div class="wow-sales">${fmt(w.total.sales)}</div>
+        <div class="wow-diff">${t.d}${t.p ? '<div>' + t.p + '</div>' : ''}</div>
+      </div>
+      ${rows}
+    </div>`;
+}
+
+function buildWowView() {
+  const tab = $('tab-lfl');
+  if (!tab || $('wowWrap')) return;
+  const hero = tab.querySelector('.hero-header');
+  const seg = document.createElement('div');
+  seg.className = 'lfl-seg wow-view-seg';
+  seg.innerHTML = '<button type="button" id="lflViewYoy" class="active" onclick="setLflView(\'yoy\')">Tahun Lalu (YoY)</button><button type="button" id="lflViewWow" onclick="setLflView(\'wow\')">Mingguan</button>';
+  hero.parentNode.insertBefore(seg, hero.nextSibling);
+
+  const yoy = document.createElement('div');
+  yoy.id = 'lflYoyWrap';
+  ['.lfl-controls', '#loadingLfl', '#lflError', '#lflBody'].forEach(sel => { const el = tab.querySelector(sel); if (el) yoy.appendChild(el); });
+  tab.appendChild(yoy);
+
+  const wow = document.createElement('div');
+  wow.id = 'wowWrap';
+  wow.style.display = 'none';
+  wow.innerHTML = `
+    <div class="lfl-controls">
+      <select id="wowMonthSelect" onchange="onWowMonth(this.value)"></select>
+      <div class="lfl-seg">
+        <button type="button" id="wowModeSunSat" class="active" onclick="setWowMode('sunsat')">Minggu–Sabtu</button>
+        <button type="button" id="wowModeMonSun" onclick="setWowMode('monsun')">Senin–Minggu</button>
+      </div>
+    </div>
+    <div id="wowBody"></div>`;
+  tab.appendChild(wow);
+}
 
   </script>
 </body>
