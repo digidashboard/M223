@@ -2237,8 +2237,8 @@ window.DigimapLogic = (function () {
         </div>
         <div class="ring-info">
           <div class="ring-sub">Total sales bulan ini</div>
-          <div class="ring-big">Rp <span id="valStoreSales">0</span></div>
-          <div class="ring-sub">Target Rp <span id="valStoreTarget">0</span></div>
+          <div class="ring-big"><span id="valStoreSales">0</span></div>
+          <div class="ring-sub">Target <span id="valStoreTarget">0</span></div>
         </div>
       </div>
 
@@ -2249,14 +2249,14 @@ window.DigimapLogic = (function () {
         </div>
         <div class="mini-tile">
           <div class="mini-title">Sisa target</div>
-          <div class="mini-value">Rp <span id="valStoreSisa">0</span></div>
+          <div class="mini-value"><span id="valStoreSisa">0</span></div>
         </div>
         <div class="mini-tile">
           <div class="mini-top-row">
             <span class="mini-title">Estimasi capai</span>
             <span class="mini-pill mini-pill-blue" id="valStoreEstPct">0%</span>
           </div>
-          <div class="mini-value">Rp <span id="valStoreEstSales">0</span></div>
+          <div class="mini-value"><span id="valStoreEstSales">0</span></div>
           <div class="mini-sub-note"></div>
         </div>
         <div class="mini-tile">
@@ -2269,11 +2269,11 @@ window.DigimapLogic = (function () {
         </div>
         <div class="mini-tile ideal-tile">
           <div class="mini-title">Ideal hari ini</div>
-          <div class="mini-value">Rp <span id="valStoreIdeal">0</span></div>
+          <div class="mini-value"><span id="valStoreIdeal">0</span></div>
         </div>
         <div class="mini-tile ideal-tile">
           <div class="mini-title">Selisih dari ideal</div>
-          <div class="mini-value" id="valStoreIdealGap">Rp 0</div>
+          <div class="mini-value" id="valStoreIdealGap">0</div>
         </div>
       </div>
 
@@ -3620,7 +3620,7 @@ window.DigimapLogic = (function () {
       if (elIdeal) elIdeal.innerText = formatAngka(idealSales);
       if (elGap) {
         const ahead = gapIdeal >= 0;
-        elGap.innerText = (ahead ? '+' : '−') + 'Rp ' + formatAngka(Math.abs(gapIdeal));
+        elGap.innerText = (ahead ? '+' : '−') + formatAngka(Math.abs(gapIdeal));
         elGap.style.color = target > 0 ? (ahead ? 'var(--accent-green)' : 'var(--accent-red)') : '';
       }
       if (elGapNote) {
