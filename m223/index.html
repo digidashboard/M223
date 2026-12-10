@@ -1959,10 +1959,6 @@ window.DigimapLogic = (function () {
       #biodataListContainer { display:block !important; }
       #sub-biodata { max-width:760px; margin:0 auto; }
     }
-    .ideal-tile { flex-direction:row !important; align-items:stretch; gap:12px; }
-    .ideal-col { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
-    .ideal-col-right { border-left:1px solid #DCE1E8; padding-left:12px; }
-    #storeView > .mini-grid .ideal-tile { grid-column:1 / -1; }
     /* ===== LFL mingguan ===== */
     .wow-view-seg { margin-bottom:12px; }
     .wow-bars { display:grid; gap:6px; align-items:end; height:150px; }
@@ -2265,15 +2261,13 @@ window.DigimapLogic = (function () {
           <div class="mini-value" id="valStoreTimegone">0%</div>
           <div class="mini-tg-bar"><div class="mini-tg-fill" id="barStoreTimegone" style="width: 0%;"></div></div>
         </div>
-        <div class="mini-tile mini-wide ideal-tile">
-          <div class="ideal-col">
-            <div class="mini-title">Ideal hari ini</div>
-            <div class="mini-value">Rp <span id="valStoreIdeal">0</span></div>
-          </div>
-          <div class="ideal-col ideal-col-right">
-            <div class="mini-title">Selisih dari ideal</div>
-            <div class="mini-value" id="valStoreIdealGap">Rp 0</div>
-          </div>
+        <div class="mini-tile ideal-tile">
+          <div class="mini-title">Ideal hari ini</div>
+          <div class="mini-value">Rp <span id="valStoreIdeal">0</span></div>
+        </div>
+        <div class="mini-tile ideal-tile">
+          <div class="mini-title">Selisih dari ideal</div>
+          <div class="mini-value" id="valStoreIdealGap">Rp 0</div>
         </div>
       </div>
 
