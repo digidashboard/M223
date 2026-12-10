@@ -2125,6 +2125,11 @@ window.DigimapLogic = (function () {
     .crop-zoom { display:flex; align-items:center; gap:12px; width:min(80vw, 360px); margin:14px 0 calc(28px + env(safe-area-inset-bottom)); color:#FFF; font-size:18px; margin-bottom:auto; }
     .crop-zoom input { flex:1; accent-color:#5B9BF0; }
     .crop-zoom + * { }
+    .fb-frozen { display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; line-height:1.5; }
+    .fb-frozen-ic { width:52px; height:52px; border-radius:50%; background:#FDECEC; display:flex; align-items:center; justify-content:center; margin-bottom:6px; }
+    .fb-frozen-ic svg { width:24px; height:24px; fill:none; stroke:#D64545; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .fb-frozen b { font-size:15px; color:var(--text-main); }
+    .fb-frozen span { font-size:12.5px; color:var(--text-muted); }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6821,8 +6826,24 @@ window.fbLogout = async function () {
   location.reload();
 };
 
+// ---------- Status toko: bisa dibekukan oleh pengelola ----------
+const frozenCheck = (async () => {
+  try {
+    const s = await Promise.race([getDoc(doc(db, 'public', 'status')), new Promise(r => setTimeout(() => r(null), 5000))]);
+    if (s && s.exists() && s.data().frozen) return s.data();
+  } catch (e) {}
+  return null;
+})();
+function showFrozen(d) {
+  showOverlay('frozen', `<div class="fb-frozen"><div class="fb-frozen-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+    <b>Akses toko ini sedang dibekukan</b><span>${String(d.message || 'Hubungi pengelola portal untuk informasi lebih lanjut.').replace(/[<>&]/g, '')}</span></div>`);
+  $('fbLogoutAlt').style.display = 'none';
+}
+
 let apiStarted = false;
 onAuthStateChanged(auth, async (user) => {
+  const fz = await frozenCheck;
+  if (fz) { showFrozen(fz); if (user) signOut(auth).catch(() => {}); return; }
   if (!user) { showOverlay('login'); return; }
   showOverlay('loading', 'Memuat akun...');
   try {

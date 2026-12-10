@@ -29,7 +29,7 @@ for i in 1 2 3; do
   gcloud services enable firebase.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com firebaserules.googleapis.com --project "$PROJECT" --quiet && break
   echo "Coba lagi..."; sleep 15
 done
-curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/firestore.rules -o /tmp/firestore.rules
+curl -sL https://raw.githubusercontent.com/digidashboard/digidashboard.github.io/main/firestore.rules -o /tmp/firestore.rules
 export TOKEN=$(gcloud auth print-access-token)
 python3 - <<'PY'
 import json, os, time, urllib.request, urllib.error

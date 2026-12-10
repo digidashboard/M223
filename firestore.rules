@@ -68,6 +68,7 @@ service cloud.firestore {
 
     // Traffic mingguan (input manual admin) untuk CVR
     match /traffic/{d} { allow read: if isMember(); allow write: if isAdmin(); }
+    match /public/{d} { allow read: if true; allow write: if false; }
     match /pricelist/{d} { allow read: if isMember(); allow write: if isAdmin(); }
 
     // Jadwal: semua anggota boleh lihat, hanya admin yang boleh mengubah
