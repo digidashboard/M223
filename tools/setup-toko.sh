@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Setup database Firebase untuk toko baru Digimap Staff Portal.
+# Jalankan di Google Cloud Shell:
+#   bash <(curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/tools/setup-toko.sh) M246
+set -euo pipefail
+KODE="${1:-}"
+if [ -z "$KODE" ]; then read -rp "Kode toko (mis. M246): " KODE; fi
+KODE_LC=$(echo "$KODE" | tr 'A-Z' 'a-z' | tr -cd 'a-z0-9')
+export KODE KODE_LC
+echo ""
+read -rp "Username admin pertama [admin]: " ADMIN_USER; ADMIN_USER=${ADMIN_USER:-admin}
+read -rp "Nama admin (sesuai nama di SPW): " ADMIN_NAME
+while true; do
+  read -rsp "Password admin (min 6 karakter): " ADMIN_PASS; echo
+  [ ${#ADMIN_PASS} -ge 6 ] && break; echo "Password terlalu pendek."
+done
+export ADMIN_USER ADMIN_NAME ADMIN_PASS
+PROJECT="digimap-${KODE_LC}-$(date +%y%m%d%H%M | tail -c 7)"
+export PROJECT
+echo ""; echo "== Membuat project $PROJECT =="
+gcloud projects create "$PROJECT" --name="Digimap $KODE" --quiet
+echo "== Mengaktifkan layanan (1-2 menit) =="
+gcloud services enable firebase.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com firebaserules.googleapis.com --project "$PROJECT" --quiet
+echo "== Membuat database Firestore (Jakarta) =="
+gcloud firestore databases create --location=asia-southeast2 --project "$PROJECT" --quiet
+curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/firestore.rules -o /tmp/firestore.rules
+export TOKEN=$(gcloud auth print-access-token)
+python3 - <<'PY'
+import json, os, time, urllib.request, urllib.error
+P=os.environ['PROJECT']; T=os.environ['TOKEN']
+def call(method, url, body=None, auth=True, quiet=False):
+    h={'Content-Type':'application/json'}
+    if auth: h.update({'Authorization':'Bearer '+T,'X-Goog-User-Project':P})
+    req=urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(req) as r: return json.loads(r.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        msg=e.read().decode()
+        if quiet: return {'__error': msg}
+        raise SystemExit(f'GAGAL {method} {url}\n{msg}')
+def wait(op, base):
+    while not op.get('done'):
+        time.sleep(3); op=call('GET', base+op['name'])
+    if 'error' in op: raise SystemExit('GAGAL: '+json.dumps(op['error']))
+    return op
+FB='https://firebase.googleapis.com/v1beta1/'
+print('== Menyambungkan ke Firebase ==')
+wait(call('POST', FB+f'projects/{P}:addFirebase', {}), FB)
+print('== Mendaftarkan web app ==')
+wait(call('POST', FB+f'projects/{P}/webApps', {'displayName':'Digimap '+os.environ['KODE']}), FB)
+app=call('GET', FB+f'projects/{P}/webApps')['apps'][0]
+cfg=call('GET', FB+app['name']+'/config')
+print('== Memasang Firestore rules ==')
+src=open('/tmp/firestore.rules').read()
+rs=call('POST', f'https://firebaserules.googleapis.com/v1/projects/{P}/rulesets', {'source':{'files':[{'name':'firestore.rules','content':src}]}})
+call('POST', f'https://firebaserules.googleapis.com/v1/projects/{P}/releases', {'name':f'projects/{P}/releases/cloud.firestore','rulesetName':rs['name']})
+print('== Mengaktifkan login Email/Password ==')
+IT=f'https://identitytoolkit.googleapis.com/admin/v2/projects/{P}/config'
+r=call('PATCH', IT+'?updateMask=signIn.email.enabled,signIn.email.passwordRequired,authorizedDomains',
+       {'signIn':{'email':{'enabled':True,'passwordRequired':True}},'authorizedDomains':['localhost',P+'.firebaseapp.com',P+'.web.app','digidashboard.github.io']}, quiet=True)
+if '__error' in r:
+    call('POST', f'https://identitytoolkit.googleapis.com/v2/projects/{P}/identityPlatform:initializeAuth', {}, quiet=True)
+    r=call('PATCH', IT+'?updateMask=signIn.email.enabled,signIn.email.passwordRequired', {'signIn':{'email':{'enabled':True,'passwordRequired':True}}}, quiet=True)
+if '__error' in r:
+    print('\n!! Login Email/Password belum bisa dinyalakan otomatis.')
+    print(f'   Buka https://console.firebase.google.com/project/{P}/authentication/providers')
+    print('   klik "Get started" -> Email/Password -> Enable -> Save.')
+    input('   Tekan Enter kalau sudah... ')
+print('== Membuat akun admin ==')
+email=os.environ['ADMIN_USER'].strip().lower()+'@digimap-m223.app'
+for i in range(5):
+    u=call('POST', 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+cfg['apiKey'],
+           {'email':email,'password':os.environ['ADMIN_PASS'],'returnSecureToken':True}, auth=False, quiet=True)
+    if '__error' not in u: break
+    time.sleep(5)
+else: raise SystemExit('GAGAL membuat akun admin: '+u['__error'])
+name=os.environ['ADMIN_NAME'].strip() or 'Admin'
+key=name.lower().replace('/','_')
+now=str(int(time.time()*1000))
+call('PATCH', f'https://firestore.googleapis.com/v1/projects/{P}/databases/(default)/documents/users/'+u['localId'],
+     {'fields':{'name':{'stringValue':name},'staffKey':{'stringValue':key},'username':{'stringValue':os.environ['ADMIN_USER'].strip().lower()},'role':{'stringValue':'admin'},'createdAt':{'stringValue':now}}})
+print('\n================ SELESAI ================')
+print('Salin dan kirim ke Claude:\n')
+print(json.dumps({'toko':os.environ['KODE'],'projectId':cfg.get('projectId'),'apiKey':cfg.get('apiKey'),'authDomain':cfg.get('authDomain'),'storageBucket':cfg.get('storageBucket',''),'messagingSenderId':cfg.get('messagingSenderId'),'appId':cfg.get('appId')}, indent=1))
+PY

@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function myUserDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    // Hanya akun yang terdaftar di koleksi users yang boleh mengakses data
+    function isMember() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isAdmin() { return isMember() && myUserDoc().data.role == 'admin'; }
+    // Akun demo: hanya boleh membaca, tidak boleh menulis apa pun
+    function isDemo() { return isMember() && myUserDoc().data.role == 'demo'; }
+    function isWriter() { return isMember() && !isDemo(); }
+
+    // Akun: staf hanya bisa membaca akunnya sendiri, admin mengelola semua
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+
+    // Slip gaji: staf hanya bisa membaca miliknya sendiri
+    match /payroll/{key} {
+      allow read: if isAdmin() || (isMember() && myUserDoc().data.staffKey == key);
+      allow write: if isAdmin();
+    }
+
+    // Setting insentif hanya admin, config lain (skuMap) boleh dibaca anggota
+    match /config/{docId} {
+      allow read: if isAdmin() || (isMember() && docId != 'bonus');
+      allow write: if isAdmin();
+    }
+
+    // Data penjualan, ringkasan, target, stok: dibaca semua anggota, diubah admin
+    match /sales/{d}   { allow read: if isMember(); allow write: if isAdmin(); }
+    match /meta/{d}    { allow read: if isMember(); allow write: if isAdmin(); }
+    match /targets/{d} { allow read: if isMember(); allow write: if isAdmin(); }
+    match /soh/{d}     { allow read: if isMember(); allow write: if isAdmin(); }
+
+    // Link: semua anggota boleh baca dan ubah
+    match /links/{d}    { allow read: if isMember(); allow write: if isWriter(); }
+    // Biodata: semua anggota boleh lihat; staf hanya boleh mengedit biodata yang
+    // disambungkan ke akunnya (users.bioId). Tambah & hapus hanya admin.
+    match /biodata/{d} {
+      allow read: if isWriter();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isMember() && myUserDoc().data.get('bioId', '') == d);
+    }
+
+    // Versi publik biodata (nama, jabatan, tgl masuk) untuk akun demo
+    match /biodataPublic/{d} {
+      allow read: if isMember();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isMember() && myUserDoc().data.get('bioId', '') == d);
+    }
+
+    // Foto profil HD: dilihat anggota (bukan demo), diubah admin atau pemilik biodata
+    match /biodataPhoto/{d} {
+      allow read: if isWriter();
+      allow write: if isAdmin() || (isWriter() && myUserDoc().data.get('bioId', '') == d);
+    }
+
+    // Laporan kendala harian: semua anggota boleh lihat; tiap akun hanya menulis/menghapus miliknya
+    match /reports/{d} {
+      allow read: if isMember();
+      allow create: if isWriter() && request.resource.data.uid == request.auth.uid;
+      allow update: if isAdmin() || (isWriter() && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);
+      allow delete: if isAdmin() || (isWriter() && resource.data.uid == request.auth.uid);
+    }
+
+    // Traffic mingguan (input manual admin) untuk CVR
+    match /traffic/{d} { allow read: if isMember(); allow write: if isAdmin(); }
+    match /pricelist/{d} { allow read: if isMember(); allow write: if isAdmin(); }
+
+    // Jadwal: semua anggota boleh lihat, hanya admin yang boleh mengubah
+    match /schedule/{d} { allow read: if isMember(); allow write: if isAdmin(); }
+  }
+}
