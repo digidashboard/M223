@@ -1841,6 +1841,31 @@ window.DigimapLogic = (function () {
     }
     .rank-chips { display:grid; grid-template-columns:repeat(5, 1fr); gap:5px; padding:10px; border-bottom:1px solid var(--border); }
     .rank-chips .chip-btn { padding:7px 4px; font-size:12px; text-align:center; }
+    /* ===== Laporan kendala ===== */
+    .rep-box { margin-bottom:6px; }
+    .rep-title { display:flex; align-items:center; gap:6px; }
+    .rep-title .ic { color:var(--accent-orange); margin:0; }
+    .rep-count { font-size:11px; font-weight:700; background:#FFF4D6; color:#A86B00; padding:1px 8px; border-radius:999px; }
+    .rep-list { display:flex; flex-direction:column; gap:8px; }
+    .rep-card { background:var(--card-bg); border:1px solid var(--border); border-left:3px solid var(--accent-orange); border-radius:var(--radius-medium); padding:11px 13px; box-shadow:var(--shadow-soft); }
+    .rep-card-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; }
+    .rep-card-who { display:flex; align-items:center; gap:6px; min-width:0; font-size:13px; }
+    .rep-card-who b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .rep-date { font-size:10.5px; font-weight:700; background:var(--surface-2); border:1px solid var(--border); padding:1px 7px; border-radius:7px; white-space:nowrap; }
+    .rep-card-sales { font-size:12.5px; font-weight:700; color:var(--primary); white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .rep-card-text { font-size:13px; line-height:1.5; color:var(--text-main); white-space:pre-wrap; overflow-wrap:anywhere; }
+    .rep-card-foot { font-size:10.5px; color:var(--text-muted); margin-top:6px; }
+    .rep-empty { font-size:12.5px; color:var(--text-muted); text-align:center; background:var(--card-bg); border:1px dashed var(--border); border-radius:var(--radius-medium); padding:14px; }
+    .rep-date-input { border:none; background:transparent; font-size:14px; font-weight:600; color:var(--text-main); text-align:center; outline:none; font-family:inherit; }
+    .rep-mysales { background:var(--primary-soft); border:1px solid #D5E6FA; border-radius:var(--radius-large); padding:14px 16px; margin-bottom:12px; }
+    .rep-mysales-lbl { font-size:12px; color:var(--text-muted); }
+    .rep-mysales-val { font-size:20px; font-weight:700; margin:2px 0; font-variant-numeric:tabular-nums; }
+    .rep-mysales-sub { font-size:11.5px; color:var(--text-muted); }
+    .rep-form { padding:16px; }
+    .rep-form-title { font-size:14px; font-weight:600; margin-bottom:8px; }
+    .rep-textarea { min-height:120px; }
+    .rep-form-meta { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:6px; }
+    @media (min-width:1024px) { #sub-laporan { max-width:760px; margin:0 auto; } #staffHubChoice:not([style*="display: none"]):not([style*="display:none"]) { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6579,6 +6604,7 @@ function applyRoleUi() {
   buildProfileTab();
   buildWowView();
   buildRankChips();
+  buildReportFeature();
   if (canSeeAdmin()) buildAdminPanel();
   if (isDemo()) installDemoGuards();
   if (isAdmin()) syncBiodataPublic();
@@ -8108,6 +8134,220 @@ function renderRankByCat() {
   }).join('');
   tbody.querySelectorAll('tr[data-staff]').forEach(tr => tr.addEventListener('click', () => openStaffPerformance(tr.dataset.staff)));
 }
+
+
+// =========================================================
+// LAPORAN KENDALA HARIAN (1 laporan per staf per hari, teks bebas)
+// Disimpan di koleksi reports/{tanggal}_{uid}; tampil sinkron di Sales Harian
+// =========================================================
+const REPORT_ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+const reportCache = {};   // 'start|end' -> list
+let repDate = '';
+
+async function fetchReports(start, end, force) {
+  const key = start + '|' + end;
+  if (reportCache[key] && !force) return reportCache[key];
+  const snap = await getDocs(query(collection(db, 'reports'), where('date', '>=', start), where('date', '<=', end)));
+  const list = [];
+  snap.forEach(d => list.push(Object.assign({ id: d.id }, d.data())));
+  list.sort((a, b) => (a.date < b.date ? 1 : (a.date > b.date ? -1 : String(a.name).localeCompare(String(b.name)))));
+  reportCache[key] = list;
+  return list;
+}
+function clearReportCache() { Object.keys(reportCache).forEach(k => delete reportCache[k]); }
+
+function jamDari(ts) { if (!ts) return ''; const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + '.' + String(d.getMinutes()).padStart(2, '0'); }
+
+// Total sales seorang staf di tanggal tertentu (dari data harian yang sama dengan Sales Harian)
+async function staffSalesOn(date, name) {
+  try {
+    const raw = typeof fetchDailyRawForDate === 'function' ? await fetchDailyRawForDate(date) : await handlers.getDailySales({ date });
+    const rec = typeof findStaffDailyRecord === 'function' ? findStaffDailyRecord(raw, name) : null;
+    return rec ? { total: Number(rec.total) || 0, units: (rec.qty_iphone || 0) + (rec.qty_ipad || 0) + (rec.qty_mac || 0) + (rec.qty_aw || 0) + (rec.qty_airpods || 0), device: rec.device || 0, acc: rec.acc || 0, qoala: rec.qoala || 0 } : null;
+  } catch (e) { return null; }
+}
+
+function reportCardHtml(r, sales, opts) {
+  opts = opts || {};
+  return `<div class="rep-card">
+    <div class="rep-card-head">
+      <div class="rep-card-who">${opts.showDate ? `<span class="rep-date">${esc(shortDate(r.date))}</span>` : ''}<b>${esc(r.name || '-')}</b></div>
+      <div class="rep-card-sales">${sales ? 'Rp ' + fmt(sales.total) : '<span class="wow-muted">Tidak ada sales</span>'}</div>
+    </div>
+    <div class="rep-card-text">${esc(r.text || '')}</div>
+    <div class="rep-card-foot">${r.updatedAt ? 'Diperbarui ' + jamDari(r.updatedAt) : ''}</div>
+  </div>`;
+}
+
+// ---------- Sinkron di Target > Sales Harian ----------
+async function renderReportsInDaily(scope) {
+  const box = $(scope === 'store' ? 'storeReportBox' : 'staffReportBox');
+  if (!box) return;
+  const sIn = $(scope === 'store' ? 'storeDailyStartDate' : 'dailyStartDate');
+  const eIn = $(scope === 'store' ? 'storeDailyEndDate' : 'dailyEndDate');
+  const start = (sIn && sIn.value) || todayIso(), end = (eIn && eIn.value) || start;
+  try {
+    let list = await fetchReports(start, end);
+    if (scope === 'staff') {
+      const who = String(currentSelectedStaff || '').trim().toLowerCase();
+      list = list.filter(r => String(r.name || '').trim().toLowerCase() === who);
+    }
+    const multi = start !== end;
+    const salesArr = await Promise.all(list.map(r => staffSalesOn(r.date, r.name)));
+    box.innerHTML = `
+      <div class="section-title rep-title">${REPORT_ICON} Laporan Kendala <span class="rep-count">${list.length}</span></div>
+      ${list.length ? `<div class="rep-list">${list.map((r, i) => reportCardHtml(r, salesArr[i], { showDate: multi })).join('')}</div>`
+        : `<div class="rep-empty">Belum ada laporan kendala ${multi ? 'di periode ini' : 'di tanggal ini'}.</div>`}`;
+  } catch (e) {
+    box.innerHTML = `<div class="rep-empty">Gagal memuat laporan: ${esc(e.message)}</div>`;
+  }
+}
+
+// ---------- Menu Staf > Laporan Harian ----------
+function buildReportFeature() {
+  if ($('sub-laporan')) return;
+  // kotak laporan di Sales Harian (toko & per staf)
+  const storeQty = document.querySelector('#storeView .qty-row-scroll');
+  if (storeQty) { const d = document.createElement('div'); d.id = 'storeReportBox'; d.className = 'rep-box'; storeQty.parentNode.insertBefore(d, storeQty.nextSibling); }
+  const staffQty = document.querySelector('#staffView .qty-row-scroll');
+  if (staffQty) { const d = document.createElement('div'); d.id = 'staffReportBox'; d.className = 'rep-box'; staffQty.parentNode.insertBefore(d, staffQty.nextSibling); }
+  const origStore = window.loadStoreDailySales, origStaff = window.loadDailySales;
+  window.loadStoreDailySales = async function () { const r = await origStore.apply(this, arguments); renderReportsInDaily('store'); return r; };
+  window.loadDailySales = async function () { const r = await origStaff.apply(this, arguments); renderReportsInDaily('staff'); return r; };
+
+  // kartu di hub Staf
+  const hub = $('staffHubChoice');
+  const card = document.createElement('div');
+  card.className = 'hub-choice-card';
+  card.setAttribute('onclick', "openStaffSubMenu('laporan')");
+  card.innerHTML = `<div class="hub-choice-icon bg-orange c-orange">${REPORT_ICON}</div>
+    <div class="hub-choice-info"><div class="hub-choice-title">Laporan Harian</div><div class="hub-choice-desc">Tulis kendala hari ini & lihat laporan tim</div></div>
+    <div class="hub-choice-arrow">›</div>`;
+  hub.appendChild(card);
+
+  // tombol di bar pindah menu (dibuat bisa digeser, tombol kembali tetap)
+  const bar = $('staffSubSwitcher');
+  const back = bar.querySelector('.btn-back-hub');
+  const scroll = document.createElement('div');
+  scroll.className = 'admin-switch-scroll';
+  Array.from(bar.querySelectorAll('.sub-switch-btn')).forEach(b => scroll.appendChild(b));
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.id = 'btnSubLaporan'; btn.className = 'sub-switch-btn';
+  btn.setAttribute('onclick', "openStaffSubMenu('laporan')");
+  btn.innerHTML = REPORT_ICON + ' Laporan';
+  scroll.appendChild(btn);
+  bar.appendChild(scroll);
+  bar.classList.add('admin-switcher');
+  if (back) bar.insertBefore(back, scroll);
+
+  // halaman Laporan Harian
+  const sub = document.createElement('div');
+  sub.id = 'sub-laporan';
+  sub.style.display = 'none';
+  sub.innerHTML = `
+    <div class="hero-header">
+      <div class="hero-title">Laporan Harian</div>
+      <div class="hero-name" style="font-size:21px;">Kendala Penjualan</div>
+      <div style="font-size:12px; opacity:0.9; margin-top:4px;">Ceritakan kendala hari ini supaya tim tahu konteks angka sales</div>
+    </div>
+    <div class="week-nav-bar">
+      <button type="button" class="btn-week-step" onclick="repShiftDate(-1)" title="Hari sebelumnya"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg></button>
+      <input type="date" id="repDateInput" class="rep-date-input" onchange="repSetDate(this.value)">
+      <button type="button" class="btn-week-step" onclick="repShiftDate(1)" title="Hari berikutnya"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg></button>
+    </div>
+    <div id="repMySales"></div>
+    <div class="card rep-form">
+      <div class="rep-form-title">Laporanku</div>
+      <textarea id="repText" class="wa-report-textarea rep-textarea" maxlength="1000" placeholder="Contoh: 2 customer batal beli iPhone 17 Pro karena warna biru kosong. Banyak yang tanya promo cicilan 0%."></textarea>
+      <div class="rep-form-meta"><span id="repMeta"></span><span id="repCount">0/1000</span></div>
+      <div style="display:flex; gap:8px; margin-top:10px;">
+        <button type="button" id="repDelBtn" class="btn-danger-modal" style="display:none; flex:0 0 auto; padding:12px 14px;" onclick="repDelete()">Hapus</button>
+        <button type="button" id="repSaveBtn" class="btn-primary" style="margin-top:0;" onclick="repSave()">Simpan Laporan</button>
+      </div>
+      <div id="repStatus" class="fb-status"></div>
+    </div>
+    <div id="repTeam"></div>`;
+  const ref = $('sub-links');
+  ref.parentNode.insertBefore(sub, ref);
+  $('repText').addEventListener('input', () => { $('repCount').textContent = $('repText').value.length + '/1000'; });
+
+  const origOpen = window.openStaffSubMenu, origHub = window.showStaffHubChoice;
+  window.openStaffSubMenu = function (name) {
+    origOpen(name);
+    $('sub-laporan').style.display = name === 'laporan' ? 'block' : 'none';
+    $('btnSubLaporan').classList.toggle('active', name === 'laporan');
+    const active = $('staffSubSwitcher').querySelector('.sub-switch-btn.active');
+    const sc = active ? active.parentElement : null;
+    if (sc && active) sc.scrollLeft = Math.max(0, active.offsetLeft - sc.offsetLeft - (sc.clientWidth - active.offsetWidth) / 2);
+    if (name === 'laporan') { if (!repDate) repDate = todayIso(); renderReportPage(); }
+  };
+  window.showStaffHubChoice = function () { origHub(); $('sub-laporan').style.display = 'none'; };
+}
+
+window.repSetDate = function (v) { if (v) { repDate = v; renderReportPage(); } };
+window.repShiftDate = function (n) {
+  const d = new Date((repDate || todayIso()) + 'T00:00:00'); d.setDate(d.getDate() + n);
+  repDate = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  renderReportPage();
+};
+
+async function renderReportPage() {
+  const date = repDate || todayIso();
+  $('repDateInput').value = date;
+  $('repStatus').textContent = '';
+  // sales saya di tanggal ini
+  const mine = await staffSalesOn(date, ME.name);
+  $('repMySales').innerHTML = `
+    <div class="rep-mysales">
+      <div class="rep-mysales-lbl">Sales kamu · ${esc(tglIndo(date))}</div>
+      <div class="rep-mysales-val">${mine ? 'Rp ' + fmt(mine.total) : 'Belum ada transaksi'}</div>
+      ${mine ? `<div class="rep-mysales-sub">${fmt(mine.units)} unit device · Accy Rp ${fmt(mine.acc)} · Qoala Rp ${fmt(mine.qoala)}</div>` : ''}
+    </div>`;
+  // laporan saya
+  try {
+    const snap = await getDoc(doc(db, 'reports', date + '_' + ME.uid));
+    const d = snap.exists() ? snap.data() : null;
+    $('repText').value = d ? (d.text || '') : '';
+    $('repCount').textContent = $('repText').value.length + '/1000';
+    $('repMeta').textContent = d && d.updatedAt ? 'Tersimpan, diperbarui pukul ' + jamDari(d.updatedAt) : '';
+    $('repDelBtn').style.display = d ? '' : 'none';
+    $('repSaveBtn').textContent = d ? 'Perbarui Laporan' : 'Simpan Laporan';
+  } catch (e) { $('repMeta').textContent = ''; }
+  // laporan tim di tanggal ini
+  try {
+    const list = await fetchReports(date, date, true);
+    const sales = await Promise.all(list.map(r => staffSalesOn(r.date, r.name)));
+    $('repTeam').innerHTML = `
+      <div class="section-title rep-title">Laporan Tim <span class="rep-count">${list.length}</span></div>
+      ${list.length ? `<div class="rep-list">${list.map((r, i) => reportCardHtml(r, sales[i])).join('')}</div>` : '<div class="rep-empty">Belum ada laporan di tanggal ini.</div>'}`;
+  } catch (e) { $('repTeam').innerHTML = `<div class="rep-empty">Gagal memuat laporan tim: ${esc(e.message)}</div>`; }
+}
+
+window.repSave = async function () {
+  if (isDemo()) { if (typeof showLinkToast === 'function') showLinkToast('Mode demo: hanya bisa melihat'); return; }
+  const text = $('repText').value.trim();
+  if (!text) return setStatus('repStatus', false, 'Tulis kendalanya dulu.');
+  const date = repDate || todayIso();
+  const btn = $('repSaveBtn'); btn.disabled = true;
+  try {
+    await setDoc(doc(db, 'reports', date + '_' + ME.uid), { date, uid: ME.uid, name: ME.name || ME.username, text: text.slice(0, 1000), updatedAt: Date.now() });
+    clearReportCache();
+    setStatus('repStatus', true, 'Laporan tersimpan.');
+    await renderReportPage();
+  } catch (e) { setStatus('repStatus', false, 'Gagal menyimpan: ' + e.message); }
+  finally { btn.disabled = false; }
+};
+
+window.repDelete = async function () {
+  if (isDemo()) { if (typeof showLinkToast === 'function') showLinkToast('Mode demo: hanya bisa melihat'); return; }
+  if (!confirm('Hapus laporanmu untuk tanggal ini?')) return;
+  try {
+    await deleteDoc(doc(db, 'reports', (repDate || todayIso()) + '_' + ME.uid));
+    clearReportCache();
+    await renderReportPage();
+    setStatus('repStatus', true, 'Laporan dihapus.');
+  } catch (e) { setStatus('repStatus', false, 'Gagal menghapus: ' + e.message); }
+};
 
   </script>
 </body>
