@@ -1899,7 +1899,7 @@ window.DigimapLogic = (function () {
   <!-- Navigasi Bawah -->
   <div class="nav">
     <button id="btnTabDashboard" class="active" onclick="switchTab('dashboard')"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg></span><span class="nav-text">Target</span></button>
-    <button id="btnTabLfl" onclick="switchTab('lfl')"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></span><span class="nav-text">LFL</span></button>
+    <button id="btnTabLfl" onclick="switchTab('lfl')"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></span><span class="nav-text">VS</span></button>
     <button id="btnTabSoh" onclick="switchTab('soh')"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.3 7 12 12 20.7 7"/><line x1="12" y1="22" x2="12" y2="12"/></svg></span><span class="nav-text">Stok</span></button>
     <button id="btnTabStaf" onclick="switchTab('staf')"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span class="nav-text">Staf</span></button>
     <button id="btnTabUpload" onclick="switchTab('upload')"><span class="nav-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg></span><span class="nav-text">Admin</span></button>
@@ -1909,8 +1909,8 @@ window.DigimapLogic = (function () {
   <div id="tab-lfl" class="tab-content">
     <div class="hero-header">
       <div style="font-size:12px;color:var(--text-muted);font-weight:500;">Digimap Staff Portal</div>
-      <div style="font-size:20px;font-weight:700;margin-top:2px;">LFL · Like-for-Like</div>
-      <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Bandingkan penjualan bulan ini dengan bulan yang sama tahun lalu.</div>
+      <div style="font-size:20px;font-weight:700;margin-top:2px;">Compare</div>
+      <div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">Perbandingan sales</div>
     </div>
     <div class="lfl-controls">
       <select id="lflMonthSelect" onchange="onLflMonthChange(this.value)"></select>
@@ -2003,12 +2003,10 @@ window.DigimapLogic = (function () {
           <div class="ideal-col">
             <div class="mini-title">Ideal hari ini</div>
             <div class="mini-value">Rp <span id="valStoreIdeal">0</span></div>
-            <div class="mini-sub-note">Target × timegone</div>
           </div>
           <div class="ideal-col ideal-col-right">
             <div class="mini-title">Selisih dari ideal</div>
             <div class="mini-value" id="valStoreIdealGap">Rp 0</div>
-            <div class="mini-sub-note" id="valStoreIdealNote">&nbsp;</div>
           </div>
         </div>
       </div>
@@ -8035,14 +8033,7 @@ function renderWow() {
     </div>
 
     <div class="lfl-section lfl-full wow-table">
-      <h3>Per Kategori</h3>
       <div class="wow-row wow-head"><div>Kategori</div><div class="wow-qty">Qty</div><div class="wow-sales">Sales</div><div class="wow-diff">vs minggu lalu</div></div>
-      <div class="wow-row wow-total">
-        <div class="wow-cat">TOTAL</div>
-        <div class="wow-qty">${fmt(w.total.qty)}</div>
-        <div class="wow-sales">${fmt(w.total.sales)}</div>
-        <div class="wow-diff">${t.d}${t.p ? '<div>' + t.p + '</div>' : ''}</div>
-      </div>
       ${rows}
     </div>`;
 }
@@ -8053,7 +8044,7 @@ function buildWowView() {
   const hero = tab.querySelector('.hero-header');
   const seg = document.createElement('div');
   seg.className = 'lfl-seg wow-view-seg';
-  seg.innerHTML = '<button type="button" id="lflViewYoy" class="active" onclick="setLflView(\'yoy\')">Tahun Lalu (YoY)</button><button type="button" id="lflViewWow" onclick="setLflView(\'wow\')">Mingguan</button>';
+  seg.innerHTML = '<button type="button" id="lflViewYoy" class="active" onclick="setLflView(\'yoy\')">LFL</button><button type="button" id="lflViewWow" onclick="setLflView(\'wow\')">Weekly</button>';
   hero.parentNode.insertBefore(seg, hero.nextSibling);
 
   const yoy = document.createElement('div');
