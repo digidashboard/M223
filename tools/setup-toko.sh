@@ -90,7 +90,7 @@ if '__error' in r:
     print('\n!! Login Email/Password belum bisa dinyalakan otomatis.')
     print(f'   Buka https://console.firebase.google.com/project/{P}/authentication/providers')
     print('   klik "Get started" -> Email/Password -> Enable -> Save.')
-    input('   Tekan Enter kalau sudah... ')
+    print('   Tekan Enter kalau sudah... ', end='', flush=True); open('/dev/tty').readline()
 print('== Membuat akun admin ==')
 email=os.environ['ADMIN_USER'].strip().lower()+'@digimap-m223.app'
 for i in range(5):
