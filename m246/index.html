@@ -2379,8 +2379,8 @@ window.DigimapLogic = (function () {
         </div>
         <div class="ring-info">
           <div class="ring-sub">Total sales bulan ini</div>
-          <div class="ring-big">Rp <span id="valMySales">0</span></div>
-          <div class="ring-sub">Target Rp <span id="valMyTarget">0</span></div>
+          <div class="ring-big"><span id="valMySales">0</span></div>
+          <div class="ring-sub">Target <span id="valMyTarget">0</span></div>
         </div>
       </div>
 
@@ -7856,8 +7856,8 @@ async function fillProfileExtras(token, b) {
           </div>
           <div class="pf-perf-info">
             <div class="ring-sub">Total sales</div>
-            <div class="pf-perf-big">Rp ${fmt(sales)}</div>
-            <div class="ring-sub">Target Rp ${fmt(tgt)}</div>
+            <div class="pf-perf-big">${fmt(sales)}</div>
+            <div class="ring-sub">Target ${fmt(tgt)}</div>
             <div class="pf-perf-stats">
               <span><b>${rank ? '#' + rank : '-'}</b> peringkat</span>
               <span><b>${fmt(units)}</b> unit device</span>
