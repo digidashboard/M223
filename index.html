@@ -409,6 +409,34 @@ window.DigimapLogic = (function () {
     return { weeks: weeks, cats: WEEK_CATS.map(function (c) { return { key: c, label: displayName(c) }; }) };
   }
 
+
+  // KPI periode (mis. Senin–Minggu): transaksi = nota unik (tanpa retur),
+  // item = jumlah baris barang (retur −1), ATV = sales/transaksi, UPT = item/transaksi
+  function computeWeekKpi(rows, start, end) {
+    var sales = 0, items = 0, inv = {}, staff = {};
+    var UNIT_CATS = ['iPhone', 'iPad', 'Mac', 'Apple Watch', 'AirPods'];
+    (rows || []).forEach(function (r) {
+      if (!r.date || r.date < start || r.date > end) return;
+      var a = Number(r.a) || 0, q = r.rt ? -1 : 1;
+      sales += a; items += q;
+      if (!r.rt && r.i) inv[r.i] = 1;
+      var n = String(r.n || '').trim();
+      if (!n) return;
+      var s = staff[n] || (staff[n] = { name: n, sales: 0, items: 0, units: 0, acc: 0, qoala: 0, inv: {} });
+      s.sales += a; s.items += q;
+      if (UNIT_CATS.indexOf(r.c) !== -1) s.units += q;
+      if (r.c === 'Accessories' || r.c === 'AirPods') s.acc += a;
+      if (r.c === 'Proteksi') s.qoala += a;
+      if (!r.rt && r.i) s.inv[r.i] = 1;
+    });
+    var trx = Object.keys(inv).length;
+    var list = Object.keys(staff).map(function (k) {
+      var s = staff[k], t = Object.keys(s.inv).length;
+      return { name: s.name, sales: s.sales, items: s.items, units: s.units, acc: s.acc, qoala: s.qoala, trx: t, atv: t ? s.sales / t : 0, upt: t ? s.items / t : 0 };
+    }).sort(function (a, b) { return b.sales - a.sales; });
+    return { sales: sales, items: items, trx: trx, atv: trx ? sales / trx : 0, upt: trx ? items / trx : 0, staff: list };
+  }
+
   function whichGroup(cat) {
     for (var g = 0; g < GROUPS.length; g++) { if (GROUPS[g][1].indexOf(cat) !== -1) return GROUPS[g][0]; }
     return null;
@@ -632,7 +660,7 @@ window.DigimapLogic = (function () {
     mapCategory: mapCategory, parseIndonesianNumber: parseIndonesianNumber, buildSkuMap: buildSkuMap,
     parseSpw: parseSpw, parseSalesReturn: parseSalesReturn, resolveReturns: resolveReturns, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
     computeDashboard: computeDashboard, computeDailySales: computeDailySales, computeClosingReport: computeClosingReport,
-    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computeWeekly: computeWeekly, fiscalWeek: fiscalWeek, computePayroll: computePayroll, monthSummary: monthSummary
+    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computeWeekly: computeWeekly, computeWeekKpi: computeWeekKpi, fiscalWeek: fiscalWeek, computePayroll: computePayroll, monthSummary: monthSummary
   };
 })();
 
@@ -1881,6 +1909,68 @@ window.DigimapLogic = (function () {
     .rep-textarea { min-height:120px; }
     .rep-form-meta { display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-top:6px; }
     @media (min-width:1024px) { #sub-laporan { max-width:760px; margin:0 auto; } #staffHubChoice:not([style*="display: none"]):not([style*="display:none"]) { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+    /* ===== Slide mingguan ===== */
+    .sl-traffic-row { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:start; }
+    .sl-traffic-row .btn-outline { margin-top:0; padding:10px 16px; width:auto; }
+    .sl-preview { margin-top:14px; }
+    .sl-pv-grid { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+    .sl-pv-cell { background:var(--surface-2); border:1px solid var(--border); border-radius:11px; padding:9px 10px; display:flex; flex-direction:column; gap:1px; min-width:0; }
+    .sl-pv-cell span { font-size:10.5px; color:var(--text-muted); font-weight:500; }
+    .sl-pv-cell b { font-size:13.5px; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .sl-pv-cell em { font-style:normal; font-size:10.5px; font-weight:700; color:var(--text-muted); }
+    .sl-pv-cell em.up { color:var(--accent-green); } .sl-pv-cell em.down { color:var(--accent-red); }
+    .sl-pv-note { font-size:11px; color:var(--text-muted); margin-top:8px; text-align:center; }
+    .sl-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+    .sl-actions .btn-primary, .sl-actions .btn-outline { margin-top:0; }
+    .sl-actions button:disabled { opacity:.5; cursor:not-allowed; }
+    .sl-banner { width:100%; display:flex; align-items:center; gap:12px; text-align:left; background:linear-gradient(135deg,#EFE9FE,#E3EEFD); border:1px solid #D9D0FB; border-radius:var(--radius-large); padding:12px 14px; margin-bottom:12px; cursor:pointer; font:inherit; color:var(--text-main); }
+    .sl-banner-ic { width:36px; height:36px; border-radius:11px; background:#7C5CE0; color:#FFF; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+    .sl-banner-txt { flex:1; display:flex; flex-direction:column; gap:2px; min-width:0; }
+    .sl-banner-txt b { font-size:14px; } .sl-banner-txt small { font-size:11.5px; color:var(--text-muted); }
+    .sl-banner-arrow { font-size:20px; color:var(--text-muted); }
+    .ppt-ov { position:fixed; inset:0; z-index:4000; background:#0E1420; display:none; flex-direction:column; }
+    .ppt-ov.open { display:flex; }
+    .ppt-top { display:flex; justify-content:space-between; align-items:center; padding:10px 14px; color:#C9D3E0; font-size:13px; font-weight:600; }
+    .ppt-top-btns { display:flex; gap:8px; }
+    .ppt-top button { background:rgba(255,255,255,.1); color:#FFF; border:none; border-radius:9px; padding:8px 12px; font-size:12.5px; font-weight:600; cursor:pointer; }
+    .ppt-stage { flex:1; position:relative; overflow:hidden; margin:0 10px 14px; }
+    .ppt-scaler { position:absolute; left:50%; top:50%; width:1280px; height:720px; transform-origin:center center; }
+    .ppt-nav { position:absolute; top:50%; transform:translateY(-50%); width:44px; height:44px; border-radius:50%; border:none; background:rgba(255,255,255,.12); color:#FFF; font-size:26px; line-height:1; cursor:pointer; z-index:2; }
+    .ppt-prev { left:12px; } .ppt-next { right:12px; }
+    .sl { width:1280px; height:720px; background:#FFF; color:#1B2430; position:relative; padding:52px 64px 70px; box-sizing:border-box; display:flex; flex-direction:column; font-family:'Inter',system-ui,sans-serif; border-radius:6px; overflow:hidden; }
+    .sl-kicker { font-size:15px; font-weight:700; color:#2F7DE1; text-transform:uppercase; letter-spacing:1px; }
+    .sl-title { font-size:38px; font-weight:700; letter-spacing:-.5px; margin:4px 0 26px; }
+    .sl-foot { position:absolute; left:64px; right:64px; bottom:26px; display:flex; justify-content:space-between; font-size:14px; color:#8A94A3; }
+    .sl-cover { background:linear-gradient(135deg,#2F7DE1 0%,#5B9BF0 60%,#A9CBF7 100%); color:#FFF; justify-content:center; padding-left:96px; }
+    .sl-cover-kicker { font-size:22px; font-weight:700; letter-spacing:3px; color:#D6E6FB; }
+    .sl-cover-wk { font-size:150px; font-weight:800; line-height:1; letter-spacing:-4px; margin:6px 0 10px; }
+    .sl-cover-range { font-size:30px; font-weight:500; }
+    .sl-cover-by { position:absolute; left:96px; bottom:56px; font-size:18px; color:#E4EEFC; }
+    .sl-tiles { display:grid; gap:14px; margin-bottom:22px; }
+    .sl-tiles-4 { grid-template-columns:1.35fr 1fr 0.8fr 0.8fr; }
+    .sl-tile { background:#F5F7FA; border:1px solid #E3E8EF; border-radius:14px; padding:14px 18px; display:flex; flex-direction:column; gap:4px; }
+    .sl-tile span { font-size:15px; color:#6B7685; } .sl-tile b { font-size:26px; font-variant-numeric:tabular-nums; } .sl-tile em { font-style:normal; font-size:13px; color:#6B7685; }
+    .sl-tile-main { background:#EAF2FD; border-color:#D5E6FA; } .sl-tile-main b { color:#2F7DE1; }
+    .sl-tile-wide { grid-column:span 2; }
+    .sl .pos { color:#1F9D55 !important; } .sl .neg { color:#D64545 !important; }
+    .sl-table { width:100%; border-collapse:collapse; font-size:18px; font-variant-numeric:tabular-nums; }
+    .sl-table th { text-align:right; font-size:14px; color:#6B7685; font-weight:600; padding:9px 12px; border-bottom:2px solid #E3E8EF; background:none; text-transform:none; letter-spacing:0; position:static; }
+    .sl-table td { text-align:right; padding:8px 12px; border-bottom:1px solid #EEF1F5; }
+    .sl-table th:first-child, .sl-table td:first-child { text-align:left; font-weight:600; }
+    .sl-table .sl-name { text-align:left; font-weight:600; }
+    .sl-table-sm { font-size:17px; }
+    .sl-row-total td { background:#EAF2FD; font-weight:700; }
+    .sl-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; flex:1; max-height:470px; }
+    .sl-kpi { background:#F5F7FA; border:1px solid #E3E8EF; border-radius:16px; padding:18px 22px; display:flex; flex-direction:column; gap:4px; }
+    .sl-kpi span { font-size:17px; color:#6B7685; font-weight:500; } .sl-kpi b { font-size:36px; font-variant-numeric:tabular-nums; letter-spacing:-.5px; }
+    .sl-kpi-prev { font-size:15px; color:#6B7685; margin-top:auto; } .sl-kpi-d { font-size:17px; font-weight:700; color:#6B7685; }
+    .sl-kpi-d.up { color:#1F9D55; } .sl-kpi-d.down { color:#D64545; }
+    .sl-note { font-size:13px; color:#8A94A3; margin-top:12px; }
+    .sl-kendala { display:flex; flex-direction:column; gap:14px; overflow:hidden; }
+    .sl-k-name { font-size:19px; font-weight:700; color:#2F7DE1; margin-bottom:4px; }
+    .sl-k-group ul { margin:0; padding-left:22px; } .sl-k-group li { font-size:16px; line-height:1.45; margin-bottom:3px; }
+    .sl-empty { font-size:20px; color:#8A94A3; }
+    .sl-focus { margin:0; padding-left:34px; font-size:26px; } .sl-focus li { border-bottom:2px dashed #D5DBE3; height:64px; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -6618,7 +6708,7 @@ function applyRoleUi() {
   buildWowView();
   buildRankChips();
   buildReportFeature();
-  if (canSeeAdmin()) buildAdminPanel();
+  if (canSeeAdmin()) { buildAdminPanel(); mondaySlideBanner(); }
   if (isDemo()) installDemoGuards();
   if (isAdmin()) syncBiodataPublic();
 }
@@ -7054,6 +7144,10 @@ function buildAdminPanel() {
       <button class="btn-primary" id="fbUsCreate">Buat Akun</button>
       <div class="fb-status" id="fbUsStatus"></div>
     </div></div>`;
+  const slideSub = document.createElement('div');
+  slideSub.id = 'admin-sub-slide'; slideSub.className = 'admin-sub'; slideSub.style.display = 'none';
+  slideSub.innerHTML = slideSubHtml();
+  wrap.appendChild(slideSub);
   tab.appendChild(wrap);
   buildAdminHub(tab, wrap);
 
@@ -7232,6 +7326,8 @@ const ADMIN_MENUS = [
     icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>' },
   { key: 'gaji', label: 'Gaji', title: 'Insentif & Gaji', desc: 'Gaji pokok, insentif per unit & tunjangan', color: 'orange',
     icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>' },
+  { key: 'slide', label: 'Slide', title: 'Slide Mingguan', desc: 'Traffic, CVR, ATV, UPT & presentasi Senin–Minggu', color: 'purple',
+    icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><polyline points="7 12 10 9 13 11 17 7"/></svg>' },
   { key: 'akun', label: 'Akun', title: 'Akun Pengguna', desc: 'Buat akun staf & atur akses login', color: 'blue',
     icon: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>' }
 ];
@@ -7300,6 +7396,7 @@ window.openAdminSubMenu = function (key) {
   if (sc) sc.scrollLeft = Math.max(0, btn.offsetLeft - sc.offsetLeft - (sc.clientWidth - btn.offsetWidth) / 2);
   if (key === 'lfl' && typeof window.renderLflAdminList === 'function') window.renderLflAdminList(false);
   if (key === 'akun') refreshUserList();
+  if (key === 'slide') initSlidePage();
   window.scrollTo({ top: 0 });
 };
 
@@ -8354,6 +8451,500 @@ window.repDelete = async function () {
     setStatus('repStatus', true, 'Laporan dihapus.');
   } catch (e) { setStatus('repStatus', false, 'Gagal menghapus: ' + e.message); }
 };
+
+
+// =========================================================
+// SLIDE MINGGUAN (Senin–Minggu): pencapaian MTD, weekly per kategori,
+// KPI (Traffic, Transaksi, CVR, ATV, UPT), klasemen staf & kendala per staf.
+// Bisa dipresentasikan langsung atau diunduh sebagai PowerPoint.
+// =========================================================
+const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const BULAN_PJ = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+let slideMon = '';
+let deckData = null;
+
+function isoOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function plusDays(iso, n) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return isoOf(d); }
+function mondayOf(iso) { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return isoOf(d); }
+function lastFullMonday() { return plusDays(mondayOf(todayIso()), -7); }
+function rangeTxt(a, b) {
+  const da = Number(a.slice(8, 10)), db = Number(b.slice(8, 10));
+  const ma = BULAN_PJ[Number(a.slice(5, 7)) - 1].slice(0, 3), mb = BULAN_PJ[Number(b.slice(5, 7)) - 1].slice(0, 3);
+  return (ma === mb ? da : da + ' ' + ma) + '–' + db + ' ' + mb + ' ' + b.slice(0, 4);
+}
+function hariTgl(iso) { const d = new Date(iso + 'T00:00:00'); return HARI[d.getDay()] + ' ' + d.getDate() + ' ' + BULAN_PJ[d.getMonth()].slice(0, 3); }
+const rp = n => 'Rp ' + fmt(n);
+const pct1 = n => (Math.round(n * 10) / 10).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+const dec2 = n => (Math.round(n * 100) / 100).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function deltaOf(cur, prev, kind) {
+  if (kind === 'pp') {
+    if (prev == null || cur == null) return { txt: '-', cls: '' };
+    const d = cur - prev;
+    return { txt: (d > 0 ? '▲ +' : (d < 0 ? '▼ −' : '• ')) + pct1(Math.abs(d)).replace('%', ' pp'), cls: d > 0 ? 'up' : (d < 0 ? 'down' : '') };
+  }
+  if (!prev) return { txt: cur ? 'baru' : '-', cls: '' };
+  const p = (cur - prev) / Math.abs(prev) * 100;
+  return { txt: (p > 0 ? '▲ ' : (p < 0 ? '▼ ' : '• ')) + Math.abs(Math.round(p)) + '%', cls: p > 0 ? 'up' : (p < 0 ? 'down' : '') };
+}
+
+async function getTraffic(mon) {
+  try { const s = await getDoc(doc(db, 'traffic', mon)); return s.exists() ? (Number(s.data().count) || 0) : 0; } catch (e) { return 0; }
+}
+
+async function buildDeck(mon) {
+  const sun = plusDays(mon, 6), pMon = plusDays(mon, -7), pSun = plusDays(mon, -1);
+  const ym = sun.slice(0, 7), monthStart = ym + '-01';
+  const start = pMon < monthStart ? pMon : monthStart;
+  const [rows, tg, trCur, trPrev, reports] = await Promise.all([
+    loadRange(start, sun), getTargets(ym), getTraffic(mon), getTraffic(pMon), fetchReports(mon, sun, true)
+  ]);
+
+  // Pencapaian MTD s/d hari Minggu
+  const mtdRows = rows.filter(r => r.date >= monthStart && r.date <= sun);
+  const dash = L.computeDashboard(mtdRows, tg);
+  const st = dash.storeData;
+  const dim = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+  const tgPct = Number(sun.slice(8, 10)) / dim * 100;
+  const est = tgPct > 0 ? st.totalSales / (tgPct / 100) : 0;
+  const ideal = st.target * tgPct / 100;
+  const lob = [
+    { name: 'Device', sales: st.deviceSales, target: st.deviceTarget },
+    { name: 'Accessories', sales: st.accSales, target: st.accTarget },
+    { name: 'VAS', sales: st.vasSales, target: st.vasTarget }
+  ];
+
+  // Weekly per kategori (Senin–Minggu)
+  const weekly = L.computeWeekly(rows, mon.slice(0, 7), 'monsun');
+  const wk = weekly.weeks.find(w => w.start === mon) || null;
+
+  // KPI
+  const cur = L.computeWeekKpi(rows, mon, sun), prev = L.computeWeekKpi(rows, pMon, pSun);
+  cur.traffic = trCur; prev.traffic = trPrev;
+  cur.cvr = trCur ? cur.trx / trCur * 100 : null;
+  prev.cvr = trPrev ? prev.trx / trPrev * 100 : null;
+
+  // Kendala dikelompokkan per staf
+  const byStaff = {};
+  reports.forEach(r => { const n = String(r.name || '-').trim(); (byStaff[n] = byStaff[n] || []).push({ date: r.date, text: String(r.text || '').trim() }); });
+  const kendala = Object.keys(byStaff).sort((a, b) => a.localeCompare(b)).map(n => ({ name: n, items: byStaff[n].sort((a, b) => a.date < b.date ? -1 : 1) }));
+
+  return {
+    mon, sun, pMon, pSun, wkNo: L.fiscalWeek(mon), prevWkNo: L.fiscalWeek(pMon),
+    store: st, target: st.target, tgPct, est, ideal, lob, monthLabel: BULAN_PJ[Number(ym.slice(5, 7)) - 1] + ' ' + ym.slice(0, 4),
+    cats: weekly.cats, wk, cur, prev, kendala, preparedBy: (ME && ME.name) || ''
+  };
+}
+
+// Kendala dibagi ke beberapa slide supaya tidak terlalu padat
+function kendalaPages(kendala) {
+  const pages = []; let page = [], lines = 0;
+  const LIMIT = 15;
+  kendala.forEach(g => {
+    let block = { name: g.name, items: [] }, blockLines = 1;
+    g.items.forEach(it => {
+      const l = Math.max(1, Math.ceil(it.text.length / 95));
+      if (lines + blockLines + l > LIMIT && (page.length || block.items.length)) {
+        if (block.items.length) page.push(block);
+        pages.push(page); page = []; lines = 0;
+        block = { name: g.name + ' (lanjutan)', items: [] }; blockLines = 1;
+      }
+      block.items.push(it); blockLines += l;
+    });
+    page.push(block); lines += blockLines;
+  });
+  if (page.length) pages.push(page);
+  return pages.length ? pages : [[]];
+}
+
+// ---------- Render HTML (mode presentasi) ----------
+function slidesHtml(d) {
+  const foot = (n) => `<div class="sl-foot"><span>Weekly Review · W${d.wkNo} · ${rangeTxt(d.mon, d.sun)}</span><span>${n}</span></div>`;
+  const head = (kicker, title) => `<div class="sl-kicker">${esc(kicker)}</div><div class="sl-title">${esc(title)}</div>`;
+  const out = [];
+  const st = d.store;
+  const gap = st.totalSales - d.ideal;
+
+  out.push(`<div class="sl sl-cover">
+    <div class="sl-cover-kicker">Weekly Review</div>
+    <div class="sl-cover-wk">W${d.wkNo}</div>
+    <div class="sl-cover-range">${rangeTxt(d.mon, d.sun)} · Senin–Minggu</div>
+    <div class="sl-cover-by">${d.preparedBy ? 'Disiapkan oleh ' + esc(d.preparedBy) : ''}</div>
+  </div>`);
+
+  const ach = d.target ? st.totalSales / d.target * 100 : 0;
+  out.push(`<div class="sl">
+    ${head('Pencapaian ' + d.monthLabel, 'MTD s/d ' + hariTgl(d.sun))}
+    <div class="sl-tiles sl-tiles-4">
+      <div class="sl-tile sl-tile-main"><span>Sales MTD</span><b>${rp(st.totalSales)}</b></div>
+      <div class="sl-tile"><span>Target</span><b>${rp(d.target)}</b></div>
+      <div class="sl-tile"><span>% Capai</span><b>${pct1(ach)}</b></div>
+      <div class="sl-tile"><span>Timegone</span><b>${pct1(d.tgPct)}</b></div>
+      <div class="sl-tile"><span>Estimasi capai</span><b>${rp(d.est)}</b><em>${d.target ? pct1(d.est / d.target * 100) + ' dari target' : ''}</em></div>
+      <div class="sl-tile"><span>Ideal s/d hari ini</span><b>${rp(d.ideal)}</b></div>
+      <div class="sl-tile sl-tile-wide"><span>Selisih dari ideal</span><b class="${gap >= 0 ? 'pos' : 'neg'}">${gap >= 0 ? '+' : '−'}${rp(Math.abs(gap))}</b></div>
+    </div>
+    <table class="sl-table sl-table-sm"><thead><tr><th>LOB</th><th>Sales</th><th>Target</th><th>% Capai</th></tr></thead><tbody>
+      ${d.lob.map(l => `<tr><td>${l.name}</td><td>${fmt(l.sales)}</td><td>${fmt(l.target)}</td><td>${l.target ? pct1(l.sales / l.target * 100) : '-'}</td></tr>`).join('')}
+    </tbody></table>
+    ${foot(2)}</div>`);
+
+  const w = d.wk;
+  const catRow = (label, c, p, bold) => {
+    const dd = c.sales - p.sales, dl = deltaOf(c.sales, p.sales);
+    return `<tr class="${bold ? 'sl-row-total' : ''}"><td>${esc(label)}</td><td>${c.qty ? fmt(c.qty) : '-'}</td><td>${c.sales ? fmt(c.sales) : '-'}</td><td>${p.qty ? fmt(p.qty) : '-'}</td><td>${p.sales ? fmt(p.sales) : '-'}</td>
+      <td class="${dd > 0 ? 'pos' : (dd < 0 ? 'neg' : '')}">${dd ? (dd > 0 ? '+' : '−') + fmt(Math.abs(dd)) : '-'}</td><td class="${dl.cls === 'up' ? 'pos' : (dl.cls === 'down' ? 'neg' : '')}">${dl.txt}</td></tr>`;
+  };
+  out.push(`<div class="sl">
+    ${head('Weekly Senin–Minggu', 'W' + d.wkNo + ' vs W' + d.prevWkNo)}
+    <table class="sl-table"><thead><tr><th>Kategori</th><th>Qty W${d.wkNo}</th><th>Sales W${d.wkNo}</th><th>Qty W${d.prevWkNo}</th><th>Sales W${d.prevWkNo}</th><th>Selisih</th><th>%</th></tr></thead><tbody>
+      ${w ? catRow('TOTAL', w.total, w.prev.total, true) + d.cats.map(c => catRow(c.label, w.cats[c.key], w.prev.cats[c.key])).join('') : '<tr><td colspan="7">Data minggu ini belum ada</td></tr>'}
+    </tbody></table>
+    ${foot(3)}</div>`);
+
+  const k = (label, curV, prevV, curTxt, prevTxt, kind) => {
+    const dl = deltaOf(curV, prevV, kind);
+    return `<div class="sl-kpi"><span>${label}</span><b>${curTxt}</b><div class="sl-kpi-prev">W${d.prevWkNo}: ${prevTxt}</div><div class="sl-kpi-d ${dl.cls}">${dl.txt}</div></div>`;
+  };
+  const c = d.cur, p = d.prev;
+  out.push(`<div class="sl">
+    ${head('KPI Toko', 'W' + d.wkNo + ' · Traffic, CVR, ATV & UPT')}
+    <div class="sl-kpis">
+      ${k('Sales', c.sales, p.sales, rp(c.sales), rp(p.sales))}
+      ${k('Traffic', c.traffic, p.traffic, c.traffic ? fmt(c.traffic) : 'belum diisi', p.traffic ? fmt(p.traffic) : '-')}
+      ${k('Transaksi', c.trx, p.trx, fmt(c.trx), fmt(p.trx))}
+      ${k('CVR', c.cvr, p.cvr, c.cvr == null ? '-' : pct1(c.cvr), p.cvr == null ? '-' : pct1(p.cvr), 'pp')}
+      ${k('ATV', c.atv, p.atv, rp(c.atv), rp(p.atv))}
+      ${k('UPT', c.upt, p.upt, dec2(c.upt), dec2(p.upt))}
+    </div>
+    <div class="sl-note">CVR = Transaksi ÷ Traffic · ATV = Sales ÷ Transaksi · UPT = Item ÷ Transaksi</div>
+    ${foot(4)}</div>`);
+
+  out.push(`<div class="sl">
+    ${head('Klasemen Staf', 'Performa W' + d.wkNo)}
+    <table class="sl-table"><thead><tr><th>#</th><th>Nama</th><th>Sales</th><th>Trx</th><th>ATV</th><th>UPT</th><th>Unit</th><th>Accy</th><th>Qoala</th></tr></thead><tbody>
+      ${c.staff.length ? c.staff.map((s, i) => `<tr><td>${i + 1}</td><td class="sl-name">${esc(s.name)}</td><td>${fmt(s.sales)}</td><td>${fmt(s.trx)}</td><td>${fmt(s.atv)}</td><td>${dec2(s.upt)}</td><td>${fmt(s.units)}</td><td>${fmt(s.acc)}</td><td>${fmt(s.qoala)}</td></tr>`).join('') : '<tr><td colspan="9">Belum ada penjualan</td></tr>'}
+    </tbody></table>
+    ${foot(5)}</div>`);
+
+  let n = 6;
+  const pages = kendalaPages(d.kendala);
+  pages.forEach((pg, i) => {
+    out.push(`<div class="sl">
+      ${head('Kendala Minggu Ini', 'Laporan staf W' + d.wkNo + (pages.length > 1 ? ' (' + (i + 1) + '/' + pages.length + ')' : ''))}
+      <div class="sl-kendala">
+        ${pg.length ? pg.map(g => `<div class="sl-k-group"><div class="sl-k-name">${esc(g.name)}</div><ul>${g.items.map(it => `<li><b>${hariTgl(it.date)}</b> — ${esc(it.text)}</li>`).join('')}</ul></div>`).join('') : '<div class="sl-empty">Tidak ada laporan kendala minggu ini.</div>'}
+      </div>
+      ${foot(n++)}</div>`);
+  });
+
+  out.push(`<div class="sl">
+    ${head('Rencana', 'Fokus Minggu Depan')}
+    <ol class="sl-focus"><li></li><li></li><li></li></ol>
+    ${foot(n)}</div>`);
+  return out;
+}
+
+// ---------- Mode presentasi ----------
+let pptIdx = 0, pptSlides = [];
+function openPresenter(slides) {
+  pptSlides = slides; pptIdx = 0;
+  let ov = $('pptOv');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'pptOv';
+    ov.className = 'ppt-ov';
+    ov.innerHTML = `<div class="ppt-top"><span id="pptCount"></span><div class="ppt-top-btns"><button type="button" id="pptDl">Unduh PPTX</button><button type="button" id="pptClose" aria-label="Tutup">✕</button></div></div>
+      <div class="ppt-stage" id="pptStage"><div class="ppt-scaler" id="pptScaler"></div></div>
+      <button type="button" class="ppt-nav ppt-prev" id="pptPrev" aria-label="Sebelumnya">‹</button>
+      <button type="button" class="ppt-nav ppt-next" id="pptNext" aria-label="Berikutnya">›</button>`;
+    document.body.appendChild(ov);
+    $('pptPrev').addEventListener('click', () => pptGo(-1));
+    $('pptNext').addEventListener('click', () => pptGo(1));
+    $('pptClose').addEventListener('click', closePresenter);
+    $('pptDl').addEventListener('click', () => downloadPptx());
+    document.addEventListener('keydown', e => {
+      if (!ov.classList.contains('open')) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); pptGo(1); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); pptGo(-1); }
+      else if (e.key === 'Escape') closePresenter();
+    });
+    let sx = null;
+    ov.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
+    ov.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) pptGo(dx < 0 ? 1 : -1); sx = null; });
+    window.addEventListener('resize', pptFit);
+  }
+  ov.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  try { if (ov.requestFullscreen && window.innerWidth > 700) ov.requestFullscreen().catch(() => {}); } catch (e) {}
+  pptRender();
+}
+function closePresenter() {
+  const ov = $('pptOv'); if (!ov) return;
+  ov.classList.remove('open'); document.body.style.overflow = '';
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) {}
+}
+function pptGo(n) { pptIdx = Math.max(0, Math.min(pptSlides.length - 1, pptIdx + n)); pptRender(); }
+function pptRender() {
+  $('pptScaler').innerHTML = pptSlides[pptIdx];
+  $('pptCount').textContent = (pptIdx + 1) + ' / ' + pptSlides.length;
+  $('pptPrev').style.visibility = pptIdx === 0 ? 'hidden' : '';
+  $('pptNext').style.visibility = pptIdx === pptSlides.length - 1 ? 'hidden' : '';
+  pptFit();
+}
+function pptFit() {
+  const stage = $('pptStage'), sc = $('pptScaler');
+  if (!stage || !sc) return;
+  const s = Math.min(stage.clientWidth / 1280, stage.clientHeight / 720);
+  sc.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+}
+
+// ---------- PowerPoint (.pptx) ----------
+function loadScriptOnce(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+}
+async function ensurePptxLib() {
+  if (window.PptxGenJS) return;
+  try { await loadScriptOnce('https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js'); }
+  catch (e) { await loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.bundle.js'); }
+  if (!window.PptxGenJS) throw new Error('Library PowerPoint gagal dimuat');
+}
+
+function buildPptx(d) {
+  const P = new window.PptxGenJS();
+  P.layout = 'LAYOUT_WIDE';
+  P.title = 'Weekly Review W' + d.wkNo;
+  const C = { blue: '2F7DE1', dark: '1B2430', muted: '6B7685', soft: 'EAF2FD', line: 'E3E8EF', green: '1F9D55', red: 'D64545', white: 'FFFFFF' };
+  const FONT = 'Calibri';
+  const footer = (s, n) => {
+    s.addText('Weekly Review · W' + d.wkNo + ' · ' + rangeTxt(d.mon, d.sun), { x: 0.6, y: 7.0, w: 9, h: 0.3, fontSize: 10, color: C.muted, fontFace: FONT });
+    s.addText(String(n), { x: 11.9, y: 7.0, w: 0.8, h: 0.3, fontSize: 10, color: C.muted, align: 'right', fontFace: FONT });
+  };
+  const header = (s, kicker, title) => {
+    s.addText(kicker.toUpperCase(), { x: 0.6, y: 0.4, w: 12, h: 0.3, fontSize: 11, bold: true, color: C.blue, charSpacing: 1, fontFace: FONT });
+    s.addText(title, { x: 0.6, y: 0.7, w: 12, h: 0.6, fontSize: 26, bold: true, color: C.dark, fontFace: FONT });
+  };
+  const tile = (s, x, y, w, h, label, value, opt) => {
+    opt = opt || {};
+    s.addShape(P.ShapeType.roundRect, { x, y, w, h, fill: { color: opt.fill || 'F5F7FA' }, line: { color: opt.fill || C.line }, rectRadius: 0.08 });
+    s.addText(label, { x: x + 0.15, y: y + 0.1, w: w - 0.3, h: 0.3, fontSize: 11, color: opt.labelColor || C.muted, fontFace: FONT });
+    s.addText(value, { x: x + 0.15, y: y + 0.38, w: w - 0.3, h: 0.5, fontSize: opt.size || 20, bold: true, color: opt.color || C.dark, fontFace: FONT });
+    if (opt.sub) s.addText(opt.sub, { x: x + 0.15, y: y + h - 0.38, w: w - 0.3, h: 0.28, fontSize: 10, color: C.muted, fontFace: FONT });
+  };
+  const th = (t, left) => ({ text: t, options: { bold: true, color: C.muted, fill: { color: 'F5F7FA' }, fontSize: 11, align: left ? 'left' : 'right' } });
+  const tableOpts = (colW, y) => ({ x: 0.6, y, w: colW.reduce((a, b) => a + b, 0), colW, fontFace: FONT, fontSize: 12, color: C.dark, border: { type: 'solid', pt: 0.5, color: C.line }, valign: 'middle', rowH: 0.36 });
+  const numCell = (t, color, bold) => ({ text: t, options: { align: 'right', color: color || C.dark, bold: !!bold } });
+
+  // 1 Cover
+  let s = P.addSlide();
+  s.background = { color: C.blue };
+  s.addText('WEEKLY REVIEW', { x: 0.8, y: 2.0, w: 11, h: 0.5, fontSize: 18, bold: true, color: 'D6E6FB', charSpacing: 2, fontFace: FONT });
+  s.addText('W' + d.wkNo, { x: 0.8, y: 2.5, w: 11, h: 1.6, fontSize: 96, bold: true, color: C.white, fontFace: FONT });
+  s.addText(rangeTxt(d.mon, d.sun) + ' · Senin–Minggu', { x: 0.8, y: 4.2, w: 11, h: 0.5, fontSize: 22, color: C.white, fontFace: FONT });
+  if (d.preparedBy) s.addText('Disiapkan oleh ' + d.preparedBy, { x: 0.8, y: 6.4, w: 11, h: 0.4, fontSize: 13, color: 'D6E6FB', fontFace: FONT });
+
+  // 2 MTD
+  const st = d.store, gap = st.totalSales - d.ideal, ach = d.target ? st.totalSales / d.target * 100 : 0;
+  s = P.addSlide(); header(s, 'Pencapaian ' + d.monthLabel, 'MTD s/d ' + hariTgl(d.sun));
+  tile(s, 0.6, 1.5, 3.9, 1.1, 'Sales MTD', rp(st.totalSales), { fill: C.soft, color: C.blue, size: 22 });
+  tile(s, 4.65, 1.5, 3.0, 1.1, 'Target', rp(d.target));
+  tile(s, 7.8, 1.5, 2.35, 1.1, '% Capai', pct1(ach));
+  tile(s, 10.3, 1.5, 2.43, 1.1, 'Timegone', pct1(d.tgPct));
+  tile(s, 0.6, 2.75, 3.9, 1.1, 'Estimasi capai', rp(d.est), { sub: d.target ? pct1(d.est / d.target * 100) + ' dari target' : '' });
+  tile(s, 4.65, 2.75, 3.0, 1.1, 'Ideal s/d hari ini', rp(d.ideal));
+  tile(s, 7.8, 2.75, 4.93, 1.1, 'Selisih dari ideal', (gap >= 0 ? '+' : '−') + rp(Math.abs(gap)), { color: gap >= 0 ? C.green : C.red });
+  s.addTable([[th('LOB', 1), th('Sales'), th('Target'), th('% Capai')]].concat(d.lob.map(l => [
+    { text: l.name, options: { bold: true } }, numCell(fmt(l.sales)), numCell(fmt(l.target)), numCell(l.target ? pct1(l.sales / l.target * 100) : '-')
+  ])), tableOpts([3.6, 3.0, 3.0, 2.53], 4.15));
+  footer(s, 2);
+
+  // 3 Weekly per kategori
+  s = P.addSlide(); header(s, 'Weekly Senin–Minggu', 'W' + d.wkNo + ' vs W' + d.prevWkNo);
+  const w = d.wk;
+  const rowsW = [[th('Kategori', 1), th('Qty W' + d.wkNo), th('Sales W' + d.wkNo), th('Qty W' + d.prevWkNo), th('Sales W' + d.prevWkNo), th('Selisih'), th('%')]];
+  const catRowP = (label, c, p, bold) => {
+    const dd = c.sales - p.sales, dl = deltaOf(c.sales, p.sales);
+    const col = dd > 0 ? C.green : (dd < 0 ? C.red : C.muted);
+    const opt = bold ? { bold: true, fill: { color: C.soft } } : {};
+    const cell = (t, extra) => ({ text: t, options: Object.assign({ align: 'right' }, opt, extra || {}) });
+    return [{ text: label, options: Object.assign({ bold: true }, opt) }, cell(c.qty ? fmt(c.qty) : '-'), cell(c.sales ? fmt(c.sales) : '-'), cell(p.qty ? fmt(p.qty) : '-'), cell(p.sales ? fmt(p.sales) : '-'),
+      cell(dd ? (dd > 0 ? '+' : '−') + fmt(Math.abs(dd)) : '-', { color: col }), cell(dl.txt, { color: col })];
+  };
+  if (w) { rowsW.push(catRowP('TOTAL', w.total, w.prev.total, true)); d.cats.forEach(c => rowsW.push(catRowP(c.label, w.cats[c.key], w.prev.cats[c.key]))); }
+  else rowsW.push([{ text: 'Data minggu ini belum ada', options: { colspan: 7 } }]);
+  s.addTable(rowsW, Object.assign(tableOpts([2.4, 1.2, 2.2, 1.2, 2.2, 2.0, 0.93], 1.5), { rowH: 0.42 }));
+  footer(s, 3);
+
+  // 4 KPI
+  const c = d.cur, p = d.prev;
+  s = P.addSlide(); header(s, 'KPI Toko', 'W' + d.wkNo + ' · Traffic, CVR, ATV & UPT');
+  const kp = [
+    ['Sales', rp(c.sales), rp(p.sales), deltaOf(c.sales, p.sales)],
+    ['Traffic', c.traffic ? fmt(c.traffic) : 'belum diisi', p.traffic ? fmt(p.traffic) : '-', deltaOf(c.traffic, p.traffic)],
+    ['Transaksi', fmt(c.trx), fmt(p.trx), deltaOf(c.trx, p.trx)],
+    ['CVR', c.cvr == null ? '-' : pct1(c.cvr), p.cvr == null ? '-' : pct1(p.cvr), deltaOf(c.cvr, p.cvr, 'pp')],
+    ['ATV', rp(c.atv), rp(p.atv), deltaOf(c.atv, p.atv)],
+    ['UPT', dec2(c.upt), dec2(p.upt), deltaOf(c.upt, p.upt)]
+  ];
+  kp.forEach((k, i) => {
+    const x = 0.6 + (i % 3) * 4.08, y = 1.55 + Math.floor(i / 3) * 2.45;
+    s.addShape(P.ShapeType.roundRect, { x, y, w: 3.93, h: 2.25, fill: { color: 'F5F7FA' }, line: { color: C.line }, rectRadius: 0.08 });
+    s.addText(k[0], { x: x + 0.2, y: y + 0.15, w: 3.5, h: 0.35, fontSize: 13, color: C.muted, fontFace: FONT });
+    s.addText(k[1], { x: x + 0.2, y: y + 0.55, w: 3.5, h: 0.7, fontSize: 26, bold: true, color: C.dark, fontFace: FONT });
+    s.addText('W' + d.prevWkNo + ': ' + k[2], { x: x + 0.2, y: y + 1.3, w: 3.5, h: 0.35, fontSize: 12, color: C.muted, fontFace: FONT });
+    s.addText(k[3].txt, { x: x + 0.2, y: y + 1.7, w: 3.5, h: 0.35, fontSize: 13, bold: true, color: k[3].cls === 'up' ? C.green : (k[3].cls === 'down' ? C.red : C.muted), fontFace: FONT });
+  });
+  s.addText('CVR = Transaksi ÷ Traffic · ATV = Sales ÷ Transaksi · UPT = Item ÷ Transaksi', { x: 0.6, y: 6.5, w: 12, h: 0.3, fontSize: 10, color: C.muted, fontFace: FONT });
+  footer(s, 4);
+
+  // 5 Klasemen
+  s = P.addSlide(); header(s, 'Klasemen Staf', 'Performa W' + d.wkNo);
+  const rowsK = [[th('#', 1), th('Nama', 1), th('Sales'), th('Trx'), th('ATV'), th('UPT'), th('Unit'), th('Accy'), th('Qoala')]];
+  c.staff.forEach((x, i) => rowsK.push([{ text: String(i + 1), options: { align: 'center' } }, { text: x.name, options: { bold: true } }, numCell(fmt(x.sales)), numCell(fmt(x.trx)), numCell(fmt(x.atv)), numCell(dec2(x.upt)), numCell(fmt(x.units)), numCell(fmt(x.acc)), numCell(fmt(x.qoala))]));
+  if (!c.staff.length) rowsK.push([{ text: 'Belum ada penjualan', options: { colspan: 9 } }]);
+  s.addTable(rowsK, Object.assign(tableOpts([0.5, 3.4, 1.75, 0.7, 1.45, 0.75, 0.75, 1.45, 1.38], 1.5), { fontSize: 11, rowH: 0.38 }));
+  footer(s, 5);
+
+  // 6+ Kendala
+  let n = 6;
+  const pages = kendalaPages(d.kendala);
+  pages.forEach((pg, i) => {
+    s = P.addSlide(); header(s, 'Kendala Minggu Ini', 'Laporan staf W' + d.wkNo + (pages.length > 1 ? ' (' + (i + 1) + '/' + pages.length + ')' : ''));
+    if (!pg.length) {
+      s.addText('Tidak ada laporan kendala minggu ini.', { x: 0.6, y: 1.6, w: 12, h: 0.5, fontSize: 16, color: C.muted, fontFace: FONT });
+    } else {
+      const runs = [];
+      pg.forEach((g, gi) => {
+        runs.push({ text: g.name, options: { bold: true, color: C.blue, fontSize: 15, breakLine: true, paraSpaceBefore: gi ? 10 : 0 } });
+        g.items.forEach(it => {
+          runs.push({ text: hariTgl(it.date) + ' — ', options: { bold: true, fontSize: 13, color: C.dark, bullet: { indent: 15 } } });
+          runs.push({ text: it.text, options: { fontSize: 13, color: C.dark, breakLine: true } });
+        });
+      });
+      s.addText(runs, { x: 0.6, y: 1.5, w: 12.1, h: 5.3, valign: 'top', fontFace: FONT, paraSpaceAfter: 3 });
+    }
+    footer(s, n++);
+  });
+
+  // Fokus minggu depan
+  s = P.addSlide(); header(s, 'Rencana', 'Fokus Minggu Depan');
+  s.addText([1, 2, 3].map(i => ({ text: ' ', options: { bullet: { type: 'number' }, breakLine: true, fontSize: 20 } })), { x: 0.8, y: 1.6, w: 11.5, h: 3.5, valign: 'top', fontFace: FONT, paraSpaceAfter: 24, color: C.dark });
+  footer(s, n);
+  return P;
+}
+
+async function downloadPptx() {
+  const st = $('slStatus');
+  try {
+    if (!deckData) throw new Error('Siapkan data slide dulu');
+    if (st) setStatus('slStatus', true, 'Menyiapkan file PowerPoint...');
+    await ensurePptxLib();
+    const P = buildPptx(deckData);
+    await P.writeFile({ fileName: 'Weekly Review W' + deckData.wkNo + ' ' + deckData.mon + '.pptx' });
+    if (st) setStatus('slStatus', true, 'File PowerPoint terunduh.');
+  } catch (e) {
+    if (st) setStatus('slStatus', false, 'Gagal membuat PowerPoint: ' + e.message);
+    else alert('Gagal membuat PowerPoint: ' + e.message);
+  }
+}
+
+// ---------- Halaman Admin > Slide Mingguan ----------
+function slideSubHtml() {
+  return `<div class="card">
+    <h2>Slide Mingguan</h2>
+    <p class="fb-sub">Rekap Senin–Minggu untuk presentasi: pencapaian MTD, weekly per kategori, KPI (Traffic, CVR, ATV, UPT), klasemen staf & kendala.</p>
+    <label>Minggu</label>
+    <select id="slWeek"></select>
+    <label>Traffic minggu ini (jumlah pengunjung)</label>
+    <div class="sl-traffic-row">
+      <input type="text" inputmode="numeric" id="slTraffic" placeholder="mis. 1.250">
+      <button type="button" class="btn-outline" id="slTrafficSave">Simpan</button>
+    </div>
+    <div class="fb-status" id="slTrafficStatus" style="margin-top:4px;"></div>
+    <div id="slPreview" class="sl-preview"></div>
+    <div class="sl-actions">
+      <button type="button" class="btn-primary" id="slPresent">▶ Presentasi</button>
+      <button type="button" class="btn-outline" id="slPptx">Unduh PowerPoint</button>
+    </div>
+    <div class="fb-status" id="slStatus"></div>
+  </div>`;
+}
+
+let slideInited = false;
+function initSlidePage() {
+  if (!slideInited) {
+    slideInited = true;
+    const sel = $('slWeek');
+    const curMon = mondayOf(todayIso());
+    const opts = [];
+    for (let i = 0; i <= 8; i++) {
+      const m = plusDays(curMon, -7 * i);
+      opts.push(`<option value="${m}">W${L.fiscalWeek(m)} · ${rangeTxt(m, plusDays(m, 6))}${i === 0 ? ' (berjalan)' : ''}</option>`);
+    }
+    sel.innerHTML = opts.join('');
+    sel.value = lastFullMonday();
+    sel.addEventListener('change', () => loadSlidePreview(sel.value));
+    $('slTrafficSave').addEventListener('click', saveTraffic);
+    $('slPresent').addEventListener('click', () => { if (deckData) openPresenter(slidesHtml(deckData)); });
+    $('slPptx').addEventListener('click', downloadPptx);
+  }
+  loadSlidePreview($('slWeek').value);
+}
+
+async function loadSlidePreview(mon) {
+  slideMon = mon; deckData = null;
+  const pv = $('slPreview');
+  pv.innerHTML = ProgressLoader.inline('Menghitung data minggu ini...');
+  $('slPresent').disabled = true; $('slPptx').disabled = true;
+  try {
+    const d = await buildDeck(mon);
+    if (slideMon !== mon) return;
+    deckData = d;
+    $('slTraffic').value = d.cur.traffic ? fmt(d.cur.traffic) : '';
+    const c = d.cur, p = d.prev;
+    const short = n => { const a = Math.abs(n); return 'Rp ' + (a >= 1e9 ? (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : a >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : fmt(n)); };
+    const cell = (lbl, v, dl) => `<div class="sl-pv-cell"><span>${lbl}</span><b>${v}</b>${dl ? `<em class="${dl.cls}">${dl.txt}</em>` : ''}</div>`;
+    pv.innerHTML = `
+      <div class="sl-pv-grid">
+        ${cell('Sales', short(c.sales), deltaOf(c.sales, p.sales))}
+        ${cell('Transaksi', fmt(c.trx), deltaOf(c.trx, p.trx))}
+        ${cell('CVR', c.cvr == null ? 'isi traffic' : pct1(c.cvr), c.cvr == null ? null : deltaOf(c.cvr, p.cvr, 'pp'))}
+        ${cell('ATV', short(c.atv), deltaOf(c.atv, p.atv))}
+        ${cell('UPT', dec2(c.upt), deltaOf(c.upt, p.upt))}
+        ${cell('Kendala', d.kendala.reduce((a, g) => a + g.items.length, 0) + ' laporan')}
+      </div>
+      <div class="sl-pv-note">Dibandingkan dengan W${d.prevWkNo} (${rangeTxt(d.pMon, d.pSun)})${p.traffic ? '' : ' · traffic W' + d.prevWkNo + ' belum diisi'}</div>`;
+    $('slPresent').disabled = false; $('slPptx').disabled = false;
+  } catch (e) {
+    pv.innerHTML = `<div class="rep-empty">Gagal menghitung: ${esc(e.message)}</div>`;
+  }
+}
+
+async function saveTraffic() {
+  if (isDemo()) { if (typeof showLinkToast === 'function') showLinkToast('Mode demo: hanya bisa melihat'); return; }
+  const mon = $('slWeek').value;
+  const count = num($('slTraffic').value);
+  if (!(count > 0)) return setStatus('slTrafficStatus', false, 'Isi jumlah traffic dulu.');
+  try {
+    await setDoc(doc(db, 'traffic', mon), { start: mon, end: plusDays(mon, 6), count, updatedAt: Date.now() });
+    setStatus('slTrafficStatus', true, 'Traffic W' + L.fiscalWeek(mon) + ' tersimpan.');
+    loadSlidePreview(mon);
+  } catch (e) { setStatus('slTrafficStatus', false, 'Gagal menyimpan: ' + e.message); }
+}
+
+// Pengingat hari Senin di tab Target (untuk admin)
+function mondaySlideBanner() {
+  if (!canSeeAdmin() || new Date().getDay() !== 1 || $('slMondayBanner')) return;
+  const sv = $('storeView');
+  if (!sv) return;
+  const mon = lastFullMonday();
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'slMondayBanner';
+  b.className = 'sl-banner';
+  b.innerHTML = `<span class="sl-banner-ic">▶</span><span class="sl-banner-txt"><b>Senin: siapkan slide W${L.fiscalWeek(mon)}</b><small>${rangeTxt(mon, plusDays(mon, 6))} · isi traffic lalu presentasikan</small></span><span class="sl-banner-arrow">›</span>`;
+  b.addEventListener('click', () => { switchTab('upload'); openAdminSubMenu('slide'); });
+  sv.insertBefore(b, sv.firstChild);
+}
 
   </script>
 </body>
