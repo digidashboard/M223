@@ -2027,6 +2027,26 @@ window.DigimapLogic = (function () {
     .ig-btn { flex:1; border:none; background:#EEF1F5; color:var(--text-main); font:inherit; font-size:13px; font-weight:600; padding:9px 10px; border-radius:10px; cursor:pointer; }
     .ig-btn:active { transform:scale(.98); }
     .ig-pw { margin-top:10px; }
+    .pf-sheet-ov { position:fixed; inset:0; z-index:2600; background:rgba(10,14,22,0); display:flex; align-items:flex-end; justify-content:center; pointer-events:none; transition:background .2s; }
+    .pf-sheet-ov.open { background:rgba(10,14,22,.45); pointer-events:auto; }
+    .pf-sheet { width:100%; max-width:480px; padding:10px 10px calc(10px + env(safe-area-inset-bottom)); transform:translateY(100%); transition:transform .22s ease; display:flex; flex-direction:column; gap:8px; }
+    .pf-sheet-ov.open .pf-sheet { transform:none; }
+    .pf-sheet-btn { width:100%; border:none; background:var(--card-bg); color:var(--primary); font:inherit; font-size:16px; font-weight:600; padding:15px; border-radius:14px; cursor:pointer; }
+    .pf-sheet-btn + .pf-sheet-btn:not(.pf-sheet-cancel) { margin-top:-8px; border-top:1px solid var(--border); border-top-left-radius:0; border-top-right-radius:0; }
+    .pf-sheet-btn:not(.pf-sheet-cancel):has(+ .pf-sheet-btn:not(.pf-sheet-cancel)) { border-bottom-left-radius:0; border-bottom-right-radius:0; }
+    .pf-sheet-cancel { color:var(--text-main); }
+    .crop-ov { position:fixed; inset:0; z-index:2700; background:#000; display:flex; flex-direction:column; align-items:center; opacity:0; transition:opacity .2s; touch-action:none; }
+    .crop-ov.open { opacity:1; }
+    .crop-head { width:100%; max-width:520px; display:flex; align-items:center; justify-content:space-between; padding:calc(12px + env(safe-area-inset-top)) 14px 12px; color:#FFF; font-weight:600; font-size:15px; }
+    .crop-head button { border:none; background:none; font:inherit; font-size:15px; cursor:pointer; padding:6px 4px; }
+    .crop-x { color:#FFF; } .crop-ok { color:#5B9BF0; font-weight:700 !important; }
+    .crop-stage { position:relative; width:min(92vw, 460px); aspect-ratio:1/1; margin-top:auto; touch-action:none; cursor:grab; }
+    .crop-stage canvas { width:100%; height:100%; display:block; }
+    .crop-mask { position:absolute; inset:0; pointer-events:none; border-radius:50%; box-shadow:0 0 0 999px rgba(0,0,0,.55); outline:1px solid rgba(255,255,255,.7); }
+    .crop-hint { color:rgba(255,255,255,.6); font-size:12px; margin-top:14px; text-align:center; padding:0 20px; }
+    .crop-zoom { display:flex; align-items:center; gap:12px; width:min(80vw, 360px); margin:14px 0 calc(28px + env(safe-area-inset-bottom)); color:#FFF; font-size:18px; margin-bottom:auto; }
+    .crop-zoom input { flex:1; accent-color:#5B9BF0; }
+    .crop-zoom + * { }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -4732,7 +4752,7 @@ window.DigimapLogic = (function () {
       if (!file) return;
       const reader = new FileReader();
       reader.onload = function(ev) {
-        const img = new Image();
+        let img = new Image();
         img.onload = function() {
           // Dua ukuran: kecil untuk avatar di daftar, HD untuk tampilan besar
           const resize = (maxSide, quality) => {
@@ -4745,11 +4765,19 @@ window.DigimapLogic = (function () {
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             return canvas.toDataURL('image/jpeg', quality);
           };
-          currentBioPhotoData = resize(320, 0.85);
-          let hd = resize(1280, 0.85);
-          if (hd.length > 900000) hd = resize(1080, 0.78);
-          window.currentBioPhotoHd = hd;
-          updateBioPhotoPreview(currentBioPhotoData);
+          const finish = () => {
+            currentBioPhotoData = resize(320, 0.85);
+            let hd = resize(1280, 0.85);
+            if (hd.length > 900000) hd = resize(1080, 0.78);
+            window.currentBioPhotoHd = hd;
+            updateBioPhotoPreview(currentBioPhotoData);
+          };
+          if (typeof window.openPhotoCropper !== 'function') return finish();
+          window.openPhotoCropper(img).then(cut => {
+            if (!cut) { input.value = ''; return; }
+            img = cut;
+            finish();
+          });
         };
         img.src = ev.target.result;
       };
@@ -7587,8 +7615,11 @@ function renderProfile() {
     return;
   }
   const bday = b ? ulangTahunInfo(b.dob) : null;
-  const photoAvatar = b && b.photo
-    ? `<button type="button" class="pf-avatar-btn" onclick="pfOpenPhoto()" aria-label="Lihat foto profil"><img src="${esc(b.photo)}" class="pf-avatar" alt=""><span class="pf-zoom"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg></span></button>`
+  const pfCanPhoto = !!(b && canEditBio(b.id) && !isDemo());
+  const camIc = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+  const zoomIc = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>';
+  const photoAvatar = (b && b.photo) || pfCanPhoto
+    ? `<button type="button" class="pf-avatar-btn" onclick="pfAvatarTap()" aria-label="Foto profil">${b && b.photo ? `<img src="${esc(b.photo)}" class="pf-avatar" alt="">` : `<div class="pf-avatar pf-avatar-initial">${esc(initials)}</div>`}<span class="pf-zoom">${pfCanPhoto ? camIc : zoomIc}</span></button>`
     : `<div class="pf-avatar pf-avatar-initial">${esc(initials)}</div>`;
   const ICON = {
     nik: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><circle cx="8" cy="12" r="2.5"/><line x1="13" y1="10" x2="18" y2="10"/><line x1="13" y1="14" x2="17" y2="14"/></svg>',
@@ -7646,10 +7677,12 @@ function renderProfile() {
     </div>`;
   pfPhotoSrc = (b && b.photo) || '';
   pfPhotoId = (b && b.photo) ? b.id : '';
+  pfBio = b || null; pfCanEditPhoto = pfCanPhoto;
   fillProfileExtras(++pfToken, b);
 }
 
 let pfToken = 0;
+let pfBio = null, pfCanEditPhoto = false;
 let pfPhotoSrc = '';
 let pfPhotoId = '';
 
@@ -8543,6 +8576,179 @@ window.readPriceListFile = function (file) {
     };
     reader.onerror = reject;
     reader.readAsArrayBuffer(file);
+  });
+};
+
+
+// =========================================================
+// FOTO PROFIL: ganti langsung dari Profil + crop
+// =========================================================
+function pfSheet(items) {
+  let ov = $('pfSheet');
+  if (!ov) {
+    ov = document.createElement('div');
+    ov.id = 'pfSheet'; ov.className = 'pf-sheet-ov';
+    ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('open'); });
+    document.body.appendChild(ov);
+  }
+  ov.innerHTML = `<div class="pf-sheet">${items.map((it, i) => `<button type="button" class="pf-sheet-btn ${it.danger ? 'danger' : ''}" data-i="${i}">${it.label}</button>`).join('')}<button type="button" class="pf-sheet-btn pf-sheet-cancel" data-i="-1">Batal</button></div>`;
+  ov.querySelectorAll('.pf-sheet-btn').forEach(btn => btn.addEventListener('click', () => {
+    ov.classList.remove('open');
+    const it = items[Number(btn.dataset.i)];
+    if (it) setTimeout(it.run, 120);
+  }));
+  requestAnimationFrame(() => ov.classList.add('open'));
+}
+
+window.pfAvatarTap = function () {
+  if (!pfCanEditPhoto) return window.pfOpenPhoto();
+  const items = [];
+  if (pfPhotoSrc) items.push({ label: 'Lihat Foto', run: () => window.pfOpenPhoto() });
+  items.push({ label: pfPhotoSrc ? 'Ganti Foto' : 'Tambah Foto', run: pfPickPhoto });
+  pfSheet(items);
+};
+
+function pfPickPhoto() {
+  let inp = $('pfPhotoInput');
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*'; inp.id = 'pfPhotoInput'; inp.style.display = 'none';
+    inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; if (f) pfHandleFile(f); });
+    document.body.appendChild(inp);
+  }
+  inp.click();
+}
+
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Gambar tidak bisa dibaca')); };
+    img.src = url;
+  });
+}
+
+function canvasResize(src, maxSide, quality) {
+  const c = document.createElement('canvas');
+  const sc = Math.min(1, maxSide / Math.max(src.width, src.height));
+  c.width = Math.round(src.width * sc); c.height = Math.round(src.height * sc);
+  const ctx = c.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', quality);
+}
+
+async function pfHandleFile(file) {
+  const toast = (t) => { if (typeof showLinkToast === 'function') showLinkToast(t); };
+  if (!pfBio) return;
+  let img;
+  try { img = await loadImageFile(file); } catch (e) { return toast('Foto tidak bisa dibaca'); }
+  const cut = await window.openPhotoCropper(img);
+  if (!cut) return;
+  const thumb = canvasResize(cut, 320, 0.85);
+  let hd = canvasResize(cut, 1280, 0.85);
+  if (hd.length > 900000) hd = canvasResize(cut, 1080, 0.78);
+  toast('Menyimpan foto...');
+  try {
+    const r = await handleApi('editBiodata', Object.assign({}, pfBio, { photo: thumb, photoHd: hd }));
+    if (r && r.success === false) return toast(r.message || 'Gagal menyimpan foto');
+    if (typeof allBiodataList !== 'undefined' && Array.isArray(allBiodataList)) {
+      const x = allBiodataList.find(v => String(v.id) === String(pfBio.id));
+      if (x) x.photo = thumb;
+    }
+    pfBio.photo = thumb;
+    renderProfile();
+    if (typeof renderBiodata === 'function') { try { renderBiodata(); } catch (e) {} }
+    toast('Foto profil diperbarui');
+  } catch (e) {
+    console.warn(e); toast('Gagal menyimpan foto');
+  }
+}
+
+// Cropper persegi (hasil dipakai bulat di avatar). Geser untuk atur posisi, cubit / slider untuk zoom.
+window.openPhotoCropper = function (img) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'crop-ov';
+    ov.innerHTML = `
+      <div class="crop-head"><button type="button" class="crop-x" data-a="cancel">Batal</button><span>Atur Foto</span><button type="button" class="crop-ok" data-a="ok">Simpan</button></div>
+      <div class="crop-stage"><canvas></canvas><div class="crop-mask"></div></div>
+      <div class="crop-hint">Geser untuk atur posisi · cubit atau geser slider untuk zoom</div>
+      <div class="crop-zoom"><span>−</span><input type="range" min="1" max="4" step="0.01" value="1"><span>+</span></div>`;
+    document.body.appendChild(ov);
+    const stage = ov.querySelector('.crop-stage'), cv = ov.querySelector('canvas'), ctx = cv.getContext('2d');
+    const slider = ov.querySelector('input[type=range]');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let S = 0, base = 1, zoom = 1, cx = img.width / 2, cy = img.height / 2; // cx,cy = titik gambar di tengah kotak
+    function size() {
+      S = stage.clientWidth;
+      cv.width = Math.round(S * dpr); cv.height = Math.round(S * dpr);
+      base = S / Math.min(img.width, img.height);
+      draw();
+    }
+    function clamp() {
+      const half = S / 2 / (base * zoom);
+      cx = Math.min(Math.max(cx, half), img.width - half);
+      cy = Math.min(Math.max(cy, half), img.height - half);
+    }
+    function draw() {
+      clamp();
+      const k = base * zoom * dpr;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.setTransform(k, 0, 0, k, cv.width / 2 - cx * k, cv.height / 2 - cy * k);
+      ctx.drawImage(img, 0, 0);
+    }
+    const pts = new Map(); let last = null;
+    function setZoom(z, ax, ay) {
+      z = Math.min(4, Math.max(1, z));
+      if (ax != null) { // jaga titik di bawah jari tetap di tempat
+        const k0 = base * zoom, k1 = base * z;
+        const ix = cx + (ax - S / 2) / k0, iy = cy + (ay - S / 2) / k0;
+        cx = ix - (ax - S / 2) / k1; cy = iy - (ay - S / 2) / k1;
+      }
+      zoom = z; slider.value = z; draw();
+    }
+    function local(e) { const r = stage.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+    stage.addEventListener('pointerdown', e => { stage.setPointerCapture(e.pointerId); pts.set(e.pointerId, local(e)); last = null; });
+    stage.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      const prev = pts.get(e.pointerId); const cur = local(e); pts.set(e.pointerId, cur);
+      if (pts.size === 1) {
+        const k = base * zoom; cx -= (cur[0] - prev[0]) / k; cy -= (cur[1] - prev[1]) / k; draw();
+      } else if (pts.size === 2) {
+        const [a, b2] = [...pts.values()];
+        const d = Math.hypot(a[0] - b2[0], a[1] - b2[1]);
+        const mx = (a[0] + b2[0]) / 2, my = (a[1] + b2[1]) / 2;
+        if (last) {
+          const k = base * zoom; cx -= (mx - last.mx) / k; cy -= (my - last.my) / k;
+          setZoom(zoom * d / last.d, mx, my);
+        }
+        last = { d, mx, my };
+      }
+    });
+    const up = e => { pts.delete(e.pointerId); last = null; };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+    stage.addEventListener('wheel', e => { e.preventDefault(); const [x, y] = local(e); setZoom(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08), x, y); }, { passive: false });
+    slider.addEventListener('input', () => setZoom(Number(slider.value), S / 2, S / 2));
+    window.addEventListener('resize', size);
+    function close(result) {
+      window.removeEventListener('resize', size);
+      ov.classList.remove('open');
+      setTimeout(() => ov.remove(), 200);
+      resolve(result);
+    }
+    ov.querySelector('[data-a=cancel]').addEventListener('click', () => close(null));
+    ov.querySelector('[data-a=ok]').addEventListener('click', () => {
+      const side = S / (base * zoom); // sisi kotak dalam piksel gambar asli
+      const outN = Math.max(1, Math.round(Math.min(1280, side)));
+      const out = document.createElement('canvas'); out.width = outN; out.height = outN;
+      const o = out.getContext('2d'); o.imageSmoothingQuality = 'high';
+      o.drawImage(img, cx - side / 2, cy - side / 2, side, side, 0, 0, outN, outN);
+      close(out);
+    });
+    requestAnimationFrame(() => { ov.classList.add('open'); size(); });
   });
 };
 
