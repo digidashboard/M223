@@ -269,6 +269,38 @@ window.DigimapLogic = (function () {
   }
 
 
+
+  // ---------- PRICE LIST ----------
+  // Sheet "DIGIMAP PL APPLE DEVICE": kolom SAP Article (B) + kode alternatif (E), harga promo (G)
+  function plKey(a) { return String(a || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function parsePriceList(rows) {
+    var title = '', hdr = -1, cArt = 1, cAlt = 4, cNorm = 5, cPromo = 6;
+    for (var i = 0; i < Math.min((rows || []).length, 30); i++) {
+      var r = rows[i] || [];
+      for (var j = 0; j < r.length; j++) {
+        var v = String(r[j] == null ? '' : r[j]);
+        if (!title && /PRICE\s*LIST/i.test(v)) title = v.replace(/\s+/g, ' ').trim();
+        if (hdr < 0 && /^\s*promotion\s*price\s*$/i.test(v)) { hdr = i; cPromo = j; }
+        if (/^\s*SAP\s*Article/i.test(v)) cArt = j;
+        if (/normal\s*price/i.test(v)) cNorm = j;
+      }
+      if (hdr >= 0) break;
+    }
+    var items = {}, n = 0;
+    for (var k = hdr + 1; k < (rows || []).length; k++) {
+      var row = rows[k] || [];
+      var promo = parseIndonesianNumber(row[cPromo]), norm = parseIndonesianNumber(row[cNorm]);
+      var price = promo > 0 ? promo : norm;
+      if (!(price > 0)) continue;
+      [row[cArt], row[cAlt]].forEach(function (a) {
+        var key = plKey(a);
+        if (key.length >= 6 && !items[key]) { items[key] = norm > price ? [price, norm] : [price]; }
+      });
+      n++;
+    }
+    return { title: title, items: items, count: n };
+  }
+
   // ---------- SALES RETURN ----------
   // File "Sales Return Item Wise": baris item "SKU / Nama", baris tanggal, lalu baris data
   // [No Retur, No Invoice, Counter, ID Kasir/Staf, Customer, Qty, Harga, ..., Nilai Retur]
@@ -658,7 +690,7 @@ window.DigimapLogic = (function () {
   return {
     CATS: CATS, FLAT_ORDER: FLAT_ORDER, displayName: displayName, staffKey: staffKey, toIsoDate: toIsoDate,
     mapCategory: mapCategory, parseIndonesianNumber: parseIndonesianNumber, buildSkuMap: buildSkuMap,
-    parseSpw: parseSpw, parseSalesReturn: parseSalesReturn, resolveReturns: resolveReturns, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
+    parseSpw: parseSpw, parseSalesReturn: parseSalesReturn, resolveReturns: resolveReturns, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock, parsePriceList: parsePriceList, plKey: plKey,
     computeDashboard: computeDashboard, computeDailySales: computeDailySales, computeClosingReport: computeClosingReport,
     computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computeWeekly: computeWeekly, computeWeekKpi: computeWeekKpi, fiscalWeek: fiscalWeek, computePayroll: computePayroll, monthSummary: monthSummary
   };
@@ -1971,6 +2003,9 @@ window.DigimapLogic = (function () {
     .sl-k-group ul { margin:0; padding-left:22px; } .sl-k-group li { font-size:16px; line-height:1.45; margin-bottom:3px; }
     .sl-empty { font-size:20px; color:#8A94A3; }
     .sl-focus { margin:0; padding-left:34px; font-size:26px; } .sl-focus li { border-bottom:2px dashed #D5DBE3; height:64px; }
+    .soh-price { font-size:12.5px; font-weight:700; color:var(--primary); margin-top:3px; }
+    .soh-price s { font-weight:500; font-size:11px; color:var(--text-muted); margin-left:4px; }
+    #sohPlNote { font-size:11px; color:var(--text-muted); text-align:center; margin:0 0 8px; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -2038,6 +2073,7 @@ window.DigimapLogic = (function () {
       <label>2. File MSR (SKU Info)</label><input type="file" id="fileMSR" accept=".xlsx, .xls, .csv">
       <label>3. File Stock Position</label><input type="file" id="fileSTOCK" accept=".xlsx, .xls, .csv">
       <label>4. File Sales Return</label><input type="file" id="fileRETURN" accept=".xlsx, .xls, .csv">
+      <label>5. File Price List</label><input type="file" id="filePL" accept=".xlsx, .xls">
       <button id="btnUpload" class="btn-primary" onclick="uploadData()">Sinkronisasi Data</button>
       <div id="status"></div>
     </div>
@@ -4172,6 +4208,9 @@ window.DigimapLogic = (function () {
         return;
       }
 
+      const plNote = document.getElementById('sohPlNote') || (() => { const d = document.createElement('div'); d.id = 'sohPlNote'; tableCont.parentNode.insertBefore(d, tableCont); return d; })();
+      plNote.textContent = window.__plInfo && window.__plInfo.title ? 'Harga: ' + window.__plInfo.title : '';
+      plNote.style.display = plNote.textContent ? '' : 'none';
       tbody.innerHTML = filtered.slice(0, 150).map(item => {
         const name = item.description || item.name || item.desc || 'Produk';
         const sku = item.article || item.sku || item.code || '';
@@ -4181,6 +4220,7 @@ window.DigimapLogic = (function () {
             <td>
               <div style="font-weight:600; color:var(--text-main); line-height:1.35;">${escapeHtml(name)}</div>
               ${sku ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Article: ${escapeHtml(sku)}</div>` : ''}
+              ${item.price ? `<div class="soh-price">Rp ${Number(item.price).toLocaleString('id-ID')}${item.normal ? ` <s>Rp ${Number(item.normal).toLocaleString('id-ID')}</s>` : ''}</div>` : ''}
             </td>
             <td style="text-align:center;"><span class="qty-badge">${qty}</span></td>
           </tr>
@@ -5790,10 +5830,11 @@ window.DigimapLogic = (function () {
       const fMsr = document.getElementById('fileMSR').files[0];
       const fStock = document.getElementById('fileSTOCK').files[0];
       const fRet = document.getElementById('fileRETURN') ? document.getElementById('fileRETURN').files[0] : null;
+      const fPl = document.getElementById('filePL') ? document.getElementById('filePL').files[0] : null;
       const statusEl = document.getElementById('status');
       const btn = document.getElementById('btnUpload');
 
-      if (!fSpw && !fMsr && !fStock && !fRet) {
+      if (!fSpw && !fMsr && !fStock && !fRet && !fPl) {
         statusEl.style.color = 'var(--accent-red)';
         statusEl.innerText = 'Pilih minimal 1 file Excel/CSV terlebih dahulu.';
         return;
@@ -5805,11 +5846,12 @@ window.DigimapLogic = (function () {
       statusEl.innerText = 'Membaca file spreadsheet...';
 
       try {
-        const [spwRows, msrRows, stockRows, retRows] = await Promise.all([
+        const [spwRows, msrRows, stockRows, retRows, plRows] = await Promise.all([
           readExcelFile(fSpw),
           readExcelFile(fMsr),
           readExcelFile(fStock),
-          readExcelFile(fRet)
+          readExcelFile(fRet),
+          window.readPriceListFile ? window.readPriceListFile(fPl) : []
         ]);
 
         statusEl.innerText = 'Mengirim data ke server...';
@@ -5823,7 +5865,8 @@ window.DigimapLogic = (function () {
             spw: spwRows,
             msr: msrRows,
             stock: stockRows,
-            ret: retRows
+            ret: retRows,
+            pl: plRows
           })
         });
 
@@ -6871,8 +6914,18 @@ const handlers = {
     return L.computeDailySales(await loadMonth(date.slice(0, 7)), date);
   },
   async getSOH() {
-    const s = await getDoc(doc(db, 'soh', 'current'));
-    return s.exists() ? (s.data().items || []) : [];
+    const [s, pl] = await Promise.all([
+      getDoc(doc(db, 'soh', 'current')),
+      getDoc(doc(db, 'pricelist', 'current')).catch(() => null)
+    ]);
+    const items = s.exists() ? (s.data().items || []) : [];
+    const pd = pl && pl.exists() ? pl.data() : null;
+    const map = (pd && pd.items) || {};
+    window.__plInfo = pd ? { title: pd.title || '', count: pd.count || 0 } : null;
+    return items.map(it => {
+      const hit = map[L.plKey(it.article)];
+      return hit ? Object.assign({}, it, { price: hit[0], normal: hit[1] || 0 }) : it;
+    });
   },
   async getClosingReport(p) {
     const date = L.toIsoDate(p.date) || todayIso();
@@ -6972,6 +7025,14 @@ const handlers = {
     }
     if (p.ret && p.ret.length) {
       msg.push(await applySalesReturn(p.ret, skuMap));
+    }
+    if (p.pl && p.pl.length) {
+      const pl = L.parsePriceList(p.pl);
+      if (!pl.count) msg.push('Price list: sheet DIGIMAP PL APPLE DEVICE tidak terbaca');
+      else {
+        await setDoc(doc(db, 'pricelist', 'current'), { title: pl.title, items: pl.items, count: pl.count, updatedAt: new Date().toISOString() });
+        msg.push('Price list: ' + pl.count + ' artikel');
+      }
     }
     if (p.stock && p.stock.length) {
       const items = L.parseStock(p.stock);
@@ -8450,6 +8511,26 @@ window.repDelete = async function () {
     await renderReportPage();
     setStatus('repStatus', true, 'Laporan dihapus.');
   } catch (e) { setStatus('repStatus', false, 'Gagal menghapus: ' + e.message); }
+};
+
+
+// ---------- PRICE LIST: baca sheet "DIGIMAP PL APPLE DEVICE" ----------
+window.readPriceListFile = function (file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve([]);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+        const name = wb.SheetNames.find(n => /DIGIMAP\s*PL\s*APPLE/i.test(n))
+          || wb.SheetNames.find(n => /PL\s*APPLE/i.test(n) && !/DIGIPLUS/i.test(n));
+        if (!name) return reject(new Error('Sheet "DIGIMAP PL APPLE DEVICE" tidak ditemukan'));
+        resolve(XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }));
+      } catch (err) { reject(err); }
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
 };
 
 
