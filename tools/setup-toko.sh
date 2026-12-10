@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Setup database Firebase untuk toko baru Digimap Staff Portal.
 # Jalankan di Google Cloud Shell:
-#   bash <(curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/tools/setup-toko.sh) M246
+#   bash <(curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/tools/setup-toko.sh) M246 [project-id-lanjutan]
 set -euo pipefail
 KODE="${1:-}"
 if [ -z "$KODE" ]; then read -rp "Kode toko (mis. M246): " KODE; fi
@@ -15,14 +15,20 @@ while true; do
   [ ${#ADMIN_PASS} -ge 6 ] && break; echo "Password terlalu pendek."
 done
 export ADMIN_USER ADMIN_NAME ADMIN_PASS
-PROJECT="digimap-${KODE_LC}-$(date +%y%m%d%H%M | tail -c 7)"
+PROJECT="${2:-}"
+if [ -n "$PROJECT" ] && gcloud projects describe "$PROJECT" >/dev/null 2>&1; then
+  echo ""; echo "== Melanjutkan project $PROJECT =="
+else
+  PROJECT="digimap-${KODE_LC}-$(date +%y%m%d%H%M | tail -c 7)"
+  echo ""; echo "== Membuat project $PROJECT =="
+  gcloud projects create "$PROJECT" --name="Digimap $KODE" --quiet
+fi
 export PROJECT
-echo ""; echo "== Membuat project $PROJECT =="
-gcloud projects create "$PROJECT" --name="Digimap $KODE" --quiet
 echo "== Mengaktifkan layanan (1-2 menit) =="
-gcloud services enable firebase.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com firebaserules.googleapis.com --project "$PROJECT" --quiet
-echo "== Membuat database Firestore (Jakarta) =="
-gcloud firestore databases create --location=asia-southeast2 --project "$PROJECT" --quiet
+for i in 1 2 3; do
+  gcloud services enable firebase.googleapis.com firestore.googleapis.com identitytoolkit.googleapis.com firebaserules.googleapis.com --project "$PROJECT" --quiet && break
+  echo "Coba lagi..."; sleep 15
+done
 curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/firestore.rules -o /tmp/firestore.rules
 export TOKEN=$(gcloud auth print-access-token)
 python3 - <<'PY'
@@ -45,10 +51,29 @@ def wait(op, base):
     return op
 FB='https://firebase.googleapis.com/v1beta1/'
 print('== Menyambungkan ke Firebase ==')
-wait(call('POST', FB+f'projects/{P}:addFirebase', {}), FB)
+for i in range(12):
+    r=call('POST', FB+f'projects/{P}:addFirebase', {}, quiet=True)
+    if '__error' not in r: wait(r, FB); break
+    if 'ALREADY_EXISTS' in r['__error'] or 'already' in r['__error'].lower(): break
+    print('  menunggu project siap...'); time.sleep(15)
+else: raise SystemExit('GAGAL addFirebase: '+r['__error'])
+print('== Membuat database Firestore (Jakarta) ==')
+FS=f'https://firestore.googleapis.com/v1/projects/{P}/databases'
+have=call('GET', FS, quiet=True)
+if not any(d.get('name','').endswith('/(default)') for d in have.get('databases',[])):
+    for i in range(12):
+        r=call('POST', FS+'?databaseId=(default)', {'locationId':'asia-southeast2','type':'FIRESTORE_NATIVE'}, quiet=True)
+        if '__error' not in r:
+            wait(r, 'https://firestore.googleapis.com/v1/'); break
+        if 'ALREADY_EXISTS' in r['__error']: break
+        print('  menunggu project siap...'); time.sleep(15)
+    else: raise SystemExit('GAGAL membuat Firestore: '+r['__error'])
 print('== Mendaftarkan web app ==')
-wait(call('POST', FB+f'projects/{P}/webApps', {'displayName':'Digimap '+os.environ['KODE']}), FB)
-app=call('GET', FB+f'projects/{P}/webApps')['apps'][0]
+apps=call('GET', FB+f'projects/{P}/webApps').get('apps',[])
+if not apps:
+    wait(call('POST', FB+f'projects/{P}/webApps', {'displayName':'Digimap '+os.environ['KODE']}), FB)
+    apps=call('GET', FB+f'projects/{P}/webApps')['apps']
+app=apps[0]
 cfg=call('GET', FB+app['name']+'/config')
 print('== Memasang Firestore rules ==')
 src=open('/tmp/firestore.rules').read()
@@ -72,6 +97,11 @@ for i in range(5):
     u=call('POST', 'https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+cfg['apiKey'],
            {'email':email,'password':os.environ['ADMIN_PASS'],'returnSecureToken':True}, auth=False, quiet=True)
     if '__error' not in u: break
+    if 'EMAIL_EXISTS' in u['__error']:
+        u=call('POST', 'https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='+cfg['apiKey'],
+               {'email':email,'password':os.environ['ADMIN_PASS'],'returnSecureToken':True}, auth=False, quiet=True)
+        if '__error' not in u: break
+        raise SystemExit('Username sudah ada dengan password lain. Pakai password yang sama, atau username lain.')
     time.sleep(5)
 else: raise SystemExit('GAGAL membuat akun admin: '+u['__error'])
 name=os.environ['ADMIN_NAME'].strip() or 'Admin'
