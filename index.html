@@ -4209,7 +4209,7 @@ window.DigimapLogic = (function () {
       }
 
       const plNote = document.getElementById('sohPlNote') || (() => { const d = document.createElement('div'); d.id = 'sohPlNote'; tableCont.parentNode.insertBefore(d, tableCont); return d; })();
-      plNote.textContent = window.__plInfo && window.__plInfo.title ? 'Harga: ' + window.__plInfo.title : '';
+      plNote.textContent = window.__plInfo && window.__plInfo.title ? 'Update Price List ' + window.__plInfo.title.replace(/^.*PRICE\s*LIST\s*/i, '').trim() : '';
       plNote.style.display = plNote.textContent ? '' : 'none';
       tbody.innerHTML = filtered.slice(0, 150).map(item => {
         const name = item.description || item.name || item.desc || 'Produk';
