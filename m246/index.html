@@ -2126,9 +2126,12 @@ window.DigimapLogic = (function () {
     .fb-frozen-ic svg { width:24px; height:24px; fill:none; stroke:#D64545; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
     .fb-frozen b { font-size:15px; color:var(--text-main); }
     .fb-frozen span { font-size:12.5px; color:var(--text-muted); }
-    .lob-sisa { margin-top:2px; }
-    .lob-sisa:empty { display:none; }
-    .lob-done { color:#16A34A; font-weight:600; }
+    .lob-stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:6px; margin-top:7px; font-variant-numeric:tabular-nums; }
+    .lob-stats span { display:block; font-size:11px; color:var(--text-muted); }
+    .lob-stats b { display:block; font-size:12.5px; font-weight:600; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .lob-stats .lob-sisa-col { text-align:right; }
+    .lob-stats .lob-sisa-col b { color:#D64545; }
+    .lob-stats .lob-sisa-col b.lob-done { color:#16A34A; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -2279,20 +2282,17 @@ window.DigimapLogic = (function () {
         <div class="lob-row">
           <div class="lob-top"><span class="lob-name"><span class="lob-ic c-blue"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></span>Device</span><span class="lob-pct" id="valStoreDevicePct">0%</span></div>
           <div class="progress-bar-container"><div class="progress-bar bar-blue" id="barStoreDevice" style="width: 0%;"></div></div>
-          <div class="lob-sub">Sales <b id="valStoreDeviceSales">0</b> &middot; Target <b id="valStoreDeviceTarget">0</b></div>
-          <div class="lob-sub lob-sisa" id="valStoreDeviceSisa"></div>
+          <div class="lob-stats"><div><span>Sales</span><b id="valStoreDeviceSales">0</b></div><div><span>Target</span><b id="valStoreDeviceTarget">0</b></div><div class="lob-sisa-col"><span>Sisa</span><b id="valStoreDeviceSisa">-</b></div></div>
         </div>
         <div class="lob-row">
           <div class="lob-top"><span class="lob-name"><span class="lob-ic c-purple"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span>Aksesoris</span><span class="lob-pct" id="valStoreAccPct">0%</span></div>
           <div class="progress-bar-container"><div class="progress-bar bar-purple" id="barStoreAcc" style="width: 0%;"></div></div>
-          <div class="lob-sub">Sales <b id="valStoreAccSales">0</b> &middot; Target <b id="valStoreAccTarget">0</b></div>
-          <div class="lob-sub lob-sisa" id="valStoreAccSisa"></div>
+          <div class="lob-stats"><div><span>Sales</span><b id="valStoreAccSales">0</b></div><div><span>Target</span><b id="valStoreAccTarget">0</b></div><div class="lob-sisa-col"><span>Sisa</span><b id="valStoreAccSisa">-</b></div></div>
         </div>
         <div class="lob-row">
           <div class="lob-top"><span class="lob-name"><span class="lob-ic c-orange"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg></span>VAS</span><span class="lob-pct" id="valStoreVasPct">0%</span></div>
           <div class="progress-bar-container"><div class="progress-bar bar-orange" id="barStoreVas" style="width: 0%;"></div></div>
-          <div class="lob-sub">Sales <b id="valStoreVasSales">0</b> &middot; Target <b id="valStoreVasTarget">0</b></div>
-          <div class="lob-sub lob-sisa" id="valStoreVasSisa"></div>
+          <div class="lob-stats"><div><span>Sales</span><b id="valStoreVasSales">0</b></div><div><span>Target</span><b id="valStoreVasTarget">0</b></div><div class="lob-sisa-col"><span>Sisa</span><b id="valStoreVasSisa">-</b></div></div>
         </div>
       </div>
 
@@ -3496,8 +3496,8 @@ window.DigimapLogic = (function () {
       const _setPct = (id, s, tg) => { const el = document.getElementById(id); if (el) el.innerText = (tg > 0 ? Math.round((s / tg) * 100) : 0) + '%'; };
       _setPct('valStoreDevicePct', devS, devT); _setPct('valStoreAccPct', accS, accT); _setPct('valStoreVasPct', vasS, vasT);
       const _setSisa = (id, s, tg) => { const el = document.getElementById(id); if (!el) return;
-        if (!(tg > 0)) { el.innerHTML = ''; return; }
-        el.innerHTML = s >= tg ? '<span class="lob-done">Target tercapai</span>' : 'Sisa target <b>' + formatAngka(tg - s) + '</b>'; };
+        if (!(tg > 0)) { el.className = ''; el.textContent = '-'; return; }
+        el.className = s >= tg ? 'lob-done' : ''; el.textContent = s >= tg ? 'Tercapai' : formatAngka(tg - s); };
       _setSisa('valStoreDeviceSisa', devS, devT); _setSisa('valStoreAccSisa', accS, accT); _setSisa('valStoreVasSisa', vasS, vasT);
 
       const storeStartInp = document.getElementById('storeDailyStartDate');
