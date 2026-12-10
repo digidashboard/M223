@@ -2873,7 +2873,7 @@ window.DigimapLogic = (function () {
         </div>
         <div class="bd-stat-box">
           <div class="bd-stat-lbl">Total Sales</div>
-          <div class="bd-stat-val" id="bdTotalSales">Rp 0</div>
+          <div class="bd-stat-val" id="bdTotalSales">0</div>
         </div>
       </div>
 
@@ -2924,7 +2924,6 @@ window.DigimapLogic = (function () {
         <div class="wa-config-card">
           <label class="wa-config-label" for="closingDailyTargetInput">Target Harian (Isi Manual)</label>
           <div class="wa-target-input-wrap">
-            <span class="wa-target-prefix">Rp</span>
             <input type="text" id="closingDailyTargetInput" inputmode="numeric" placeholder="Contoh: 376.537.112" oninput="onClosingDailyTargetInput(this)">
           </div>
         </div>
@@ -4349,7 +4348,7 @@ window.DigimapLogic = (function () {
             <td>
               <div style="font-weight:600; color:var(--text-main); line-height:1.35;">${escapeHtml(name)}</div>
               ${sku ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">Article: ${escapeHtml(sku)}</div>` : ''}
-              ${item.price ? `<div class="soh-price">Rp ${Number(item.price).toLocaleString('id-ID')}${item.normal ? ` <s>Rp ${Number(item.normal).toLocaleString('id-ID')}</s>` : ''}</div>` : ''}
+              ${item.price ? `<div class="soh-price">${Number(item.price).toLocaleString('id-ID')}${item.normal ? ` <s>${Number(item.normal).toLocaleString('id-ID')}</s>` : ''}</div>` : ''}
             </td>
             <td style="text-align:center;"><span class="qty-badge">${qty}</span></td>
           </tr>
@@ -6278,7 +6277,7 @@ window.DigimapLogic = (function () {
       const totalQtyEl = document.getElementById('bdTotalQty');
       const totalSalesEl = document.getElementById('bdTotalSales');
       if (totalQtyEl) totalQtyEl.innerText = `${formatAngka(totalQty)} Unit`;
-      if (totalSalesEl) totalSalesEl.innerText = `Rp ${formatAngka(totalSales)}`;
+      if (totalSalesEl) totalSalesEl.innerText = formatAngka(totalSales);
 
       if (rows.length === 0) {
         if (tableWrap) tableWrap.style.display = 'none';
@@ -6466,7 +6465,7 @@ window.DigimapLogic = (function () {
 
       function el(id) { return document.getElementById(id); }
       function ymLabel(ym) { const p = ym.split('-'); return MONTHS_ID[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
-      function rp(n) { return 'Rp ' + Math.round(Number(n) || 0).toLocaleString('id-ID'); }
+      function rp(n) { return Math.round(Number(n) || 0).toLocaleString('id-ID'); }
       function short(n) {
         n = Number(n) || 0; const a = Math.abs(n), s = n < 0 ? '-' : '';
         if (a >= 1e9) return s + (a / 1e9).toFixed(1).replace('.', ',') + ' M';
@@ -8343,8 +8342,8 @@ function renderWow() {
 
     <div class="lfl-hero lfl-full">
       <div class="lfl-hero-label"><b class="wow-wk">W${w.wk}</b> ${fullDate(w.start)} s/d ${fullDate(w.end)}</div>
-      <div class="lfl-hero-value">${'Rp ' + fmt(w.total.sales)}</div>
-      <div class="lfl-hero-row"><span>${fmt(w.total.qty)} item · minggu lalu Rp ${fmt(pv.total.sales)}</span>${t.p || ''}</div>
+      <div class="lfl-hero-value">${fmt(w.total.sales)}</div>
+      <div class="lfl-hero-row"><span>${fmt(w.total.qty)} item · minggu lalu ${fmt(pv.total.sales)}</span>${t.p || ''}</div>
       <div class="lfl-hero-row" style="margin-top:6px;"><span>Selisih vs W${pv.wk} (${shortDate(pv.start)}–${shortDate(pv.end)})</span><b>${t.d}</b></div>
     </div>
 
@@ -8479,7 +8478,7 @@ function reportCardHtml(r, sales, opts) {
   return `<div class="rep-card">
     <div class="rep-card-head">
       <div class="rep-card-who">${opts.showDate ? `<span class="rep-date">${esc(shortDate(r.date))}</span>` : ''}<b>${esc(r.name || '-')}</b></div>
-      <div class="rep-card-sales">${sales ? 'Rp ' + fmt(sales.total) : '<span class="wow-muted">Tidak ada sales</span>'}</div>
+      <div class="rep-card-sales">${sales ? fmt(sales.total) : '<span class="wow-muted">Tidak ada sales</span>'}</div>
     </div>
     <div class="rep-card-text">${esc(r.text || '')}</div>
     <div class="rep-card-foot">${r.updatedAt ? 'Diperbarui ' + jamDari(r.updatedAt) : ''}</div>
@@ -8607,8 +8606,8 @@ async function renderReportPage() {
   $('repMySales').innerHTML = `
     <div class="rep-mysales">
       <div class="rep-mysales-lbl">Sales kamu · ${esc(tglIndo(date))}</div>
-      <div class="rep-mysales-val">${mine ? 'Rp ' + fmt(mine.total) : 'Belum ada transaksi'}</div>
-      ${mine ? `<div class="rep-mysales-sub">${fmt(mine.units)} unit device · Accy Rp ${fmt(mine.acc)} · Qoala Rp ${fmt(mine.qoala)}</div>` : ''}
+      <div class="rep-mysales-val">${mine ? fmt(mine.total) : 'Belum ada transaksi'}</div>
+      ${mine ? `<div class="rep-mysales-sub">${fmt(mine.units)} unit device · Accy ${fmt(mine.acc)} · Qoala ${fmt(mine.qoala)}</div>` : ''}
     </div>`;
   // laporan saya
   try {
@@ -8870,7 +8869,7 @@ function rangeTxt(a, b) {
   return (ma === mb ? da : da + ' ' + ma) + '–' + db + ' ' + mb + ' ' + b.slice(0, 4);
 }
 function hariTgl(iso) { const d = new Date(iso + 'T00:00:00'); return HARI[d.getDay()] + ' ' + d.getDate() + ' ' + BULAN_PJ[d.getMonth()].slice(0, 3); }
-const rp = n => 'Rp ' + fmt(n);
+const rp = n => fmt(n);
 const pct1 = n => (Math.round(n * 10) / 10).toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
 const dec2 = n => (Math.round(n * 100) / 100).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function deltaOf(cur, prev, kind) {
@@ -9299,7 +9298,7 @@ async function loadSlidePreview(mon) {
     deckData = d;
     $('slTraffic').value = d.cur.traffic ? fmt(d.cur.traffic) : '';
     const c = d.cur, p = d.prev;
-    const short = n => { const a = Math.abs(n); return 'Rp ' + (a >= 1e9 ? (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : a >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : fmt(n)); };
+    const short = n => { const a = Math.abs(n); return (a >= 1e9 ? (n / 1e9).toLocaleString('id-ID', { maximumFractionDigits: 2 }) + ' M' : a >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : fmt(n)); };
     const cell = (lbl, v, dl) => `<div class="sl-pv-cell"><span>${lbl}</span><b>${v}</b>${dl ? `<em class="${dl.cls}">${dl.txt}</em>` : ''}</div>`;
     pv.innerHTML = `
       <div class="sl-pv-grid">
