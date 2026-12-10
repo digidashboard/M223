@@ -1850,6 +1850,26 @@ window.DigimapLogic = (function () {
     .profil-logout { width:100%; margin-top:6px; background:#FDECEC; color:var(--accent-red); border:1px solid #F5C6C8; padding:13px; border-radius:12px; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }
     .profil-logout .ic { margin-right:0; }
     @media (min-width:1024px) { #tab-profil #profilBody { max-width:560px; margin:0 auto; } }
+    .team-order-btns { display:flex; gap:8px; align-items:center; }
+    .btn-team-order { background:var(--card-bg) !important; color:var(--primary) !important; border:1px solid #CFE0F7 !important; width:34px; height:34px; padding:0 !important; display:inline-flex; align-items:center; justify-content:center; flex:0 0 auto; }
+    .btn-team-order svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .to-ov { position:fixed; inset:0; z-index:2600; background:rgba(10,14,22,0); display:flex; align-items:flex-end; justify-content:center; transition:background .2s; }
+    .to-ov.open { background:rgba(10,14,22,.45); }
+    .to-sheet { width:100%; max-width:520px; max-height:86vh; background:var(--card-bg); border-radius:20px 20px 0 0; display:flex; flex-direction:column; transform:translateY(100%); transition:transform .22s ease; padding-bottom:env(safe-area-inset-bottom); }
+    .to-ov.open .to-sheet { transform:none; }
+    .to-head { display:flex; align-items:center; justify-content:space-between; padding:14px 16px 6px; font-size:15px; }
+    .to-head button { border:none; background:none; font:inherit; font-size:14.5px; cursor:pointer; padding:4px; color:var(--text-muted); }
+    .to-head .to-ok { color:var(--primary); font-weight:700; }
+    .to-hint { font-size:11.5px; color:var(--text-muted); padding:0 16px 10px; line-height:1.45; }
+    .to-list { overflow-y:auto; padding:0 12px 14px; display:flex; flex-direction:column; gap:6px; }
+    .to-row { display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--border); border-radius:12px; padding:8px 8px 8px 10px; }
+    .to-row.dragging { background:#EAF2FD; border-color:#BCD6F7; box-shadow:0 6px 16px rgba(16,24,40,.12); }
+    .to-txt { flex:1; min-width:0; }
+    .to-name { font-size:13.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .to-role { font-size:11.5px; color:var(--text-muted); }
+    .to-arrows { display:flex; gap:4px; }
+    .to-arrows button { width:30px; height:30px; border:1px solid var(--border); background:var(--card-bg); border-radius:8px; font-size:10px; color:var(--text-muted); cursor:pointer; }
+    .to-handle { width:34px; height:34px; display:flex; align-items:center; justify-content:center; font-size:20px; color:var(--text-muted); cursor:grab; touch-action:none; user-select:none; }
     body.fb-staff #sub-jadwal .btn-add-link, body.fb-staff #sub-biodata .btn-add-link,
     body.fb-staff .btn-add-note-right, body.fb-staff #biodataListContainer .btn-del-custom { display:none !important; }
     body.fb-staff .btn-active-note-right { pointer-events:none; }
@@ -6897,6 +6917,7 @@ function applyRoleUi() {
   buildRankChips();
   buildReportFeature();
   if (canSeeAdmin()) { buildAdminPanel(); mondaySlideBanner(); }
+  if (isAdmin()) addTeamOrderBtn();
   if (isDemo()) installDemoGuards();
   if (isAdmin()) syncBiodataPublic();
 }
@@ -7117,10 +7138,12 @@ const handlers = {
   async getBiodata() {
     if (isDemo()) {
       // Akun demo hanya membaca versi publik: nama, jabatan, tanggal masuk
-      const list = await listCollection('biodataPublic');
+      const [rawList] = await Promise.all([listCollection('biodataPublic'), loadTeamOrder()]);
+      const list = sortByTeamOrder(rawList);
       return { success: true, biodata: list.map(b => ({ id: b.id, name: b.name || '', role: b.role || '', joinDate: b.joinDate || '', nik: '••••••••', wa: '••••', dob: '', shirt: '•', address: 'Disembunyikan (mode demo)', photo: '' })) };
     }
-    return { success: true, biodata: await listCollection('biodata') };
+    const [list] = await Promise.all([listCollection('biodata'), loadTeamOrder()]);
+    return { success: true, biodata: sortByTeamOrder(list) };
   },
   async addBiodata(p) { return saveBio(p, true); },
   async editBiodata(p) { return saveBio(p, false); },
@@ -8847,6 +8870,116 @@ window.openPhotoCropper = function (img) {
     requestAnimationFrame(() => { ov.classList.add('open'); size(); });
   });
 };
+
+
+// =========================================================
+// URUTAN TIM: admin mengatur urutan kartu biodata (jadwal ikut)
+// =========================================================
+let TEAM_ORDER = [];
+async function loadTeamOrder() {
+  try {
+    const s = await getDoc(doc(db, 'config', 'teamOrder'));
+    TEAM_ORDER = s.exists() && Array.isArray(s.data().ids) ? s.data().ids : [];
+  } catch (e) { TEAM_ORDER = []; }
+  return TEAM_ORDER;
+}
+function sortByTeamOrder(list) {
+  const idx = {};
+  TEAM_ORDER.forEach((id, i) => { idx[id] = i; });
+  return list.map((b, i) => ({ b, i })).sort((x, y) => {
+    const a = idx[x.b.id], c = idx[y.b.id];
+    if (a == null && c == null) return x.i - y.i;
+    if (a == null) return 1;
+    if (c == null) return -1;
+    return a - c;
+  }).map(x => x.b);
+}
+
+function addTeamOrderBtn() {
+  const add = document.querySelector('#sub-biodata .btn-add-link[onclick^="openAddBiodataModal"]');
+  if (!add || $('btnTeamOrder')) return;
+  const wrap = document.createElement('div');
+  wrap.className = 'team-order-btns';
+  add.parentNode.insertBefore(wrap, add);
+  const b = document.createElement('button');
+  b.id = 'btnTeamOrder'; b.type = 'button'; b.className = 'btn-add-link btn-team-order';
+  b.title = 'Atur urutan tim'; b.setAttribute('aria-label', 'Atur urutan tim');
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16M7 4l-3 3M7 4l3 3M17 20V4M17 20l-3-3M17 20l3-3"/></svg>';
+  b.addEventListener('click', openTeamOrder);
+  wrap.appendChild(b); wrap.appendChild(add);
+}
+
+function openTeamOrder() {
+  const all = (typeof allBiodataList !== 'undefined' && Array.isArray(allBiodataList)) ? allBiodataList.slice() : [];
+  if (!all.length) { if (typeof showLinkToast === 'function') showLinkToast('Biodata belum dimuat'); return; }
+  const ov = document.createElement('div');
+  ov.className = 'to-ov';
+  ov.innerHTML = `<div class="to-sheet">
+    <div class="to-head"><button type="button" class="to-x">Batal</button><b>Urutan Tim</b><button type="button" class="to-ok">Simpan</button></div>
+    <div class="to-hint">Tahan dan geser ikon ≡ untuk memindahkan. Urutan ini dipakai di Biodata dan Jadwal.</div>
+    <div class="to-list">${all.map(b => `<div class="to-row" data-id="${esc(b.id)}">
+      ${bioAvatarHtml(b, 36)}
+      <div class="to-txt"><div class="to-name">${esc(b.name || '-')}</div><div class="to-role">${esc(b.role || 'Staff Toko')}</div></div>
+      <div class="to-arrows"><button type="button" data-mv="-1" aria-label="Naik">▲</button><button type="button" data-mv="1" aria-label="Turun">▼</button></div>
+      <div class="to-handle" aria-label="Geser">≡</div></div>`).join('')}</div></div>`;
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => ov.classList.add('open'));
+  const listEl = ov.querySelector('.to-list');
+  const close = () => { ov.classList.remove('open'); setTimeout(() => ov.remove(), 200); };
+  ov.querySelector('.to-x').addEventListener('click', close);
+  ov.addEventListener('click', e => { if (e.target === ov) close(); });
+
+  // Naik / turun
+  listEl.addEventListener('click', e => {
+    const btn = e.target.closest('[data-mv]'); if (!btn) return;
+    const row = btn.closest('.to-row');
+    if (btn.dataset.mv === '-1' && row.previousElementSibling) listEl.insertBefore(row, row.previousElementSibling);
+    if (btn.dataset.mv === '1' && row.nextElementSibling) listEl.insertBefore(row.nextElementSibling, row);
+  });
+
+  // Geser (drag) lewat ikon ≡
+  let drag = null;
+  listEl.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.to-handle'); if (!h) return;
+    e.preventDefault();
+    const row = h.closest('.to-row');
+    drag = { row, id: e.pointerId };
+    row.classList.add('dragging');
+    h.setPointerCapture(e.pointerId);
+  });
+  listEl.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const rows = Array.from(listEl.querySelectorAll('.to-row:not(.dragging)'));
+    let before = null;
+    for (const r of rows) { const bb = r.getBoundingClientRect(); if (e.clientY < bb.top + bb.height / 2) { before = r; break; } }
+    if (before) { if (drag.row.nextElementSibling !== before) listEl.insertBefore(drag.row, before); }
+    else if (listEl.lastElementChild !== drag.row) listEl.appendChild(drag.row);
+    const lb = listEl.getBoundingClientRect();
+    if (e.clientY < lb.top + 40) listEl.scrollTop -= 8; else if (e.clientY > lb.bottom - 40) listEl.scrollTop += 8;
+  });
+  const end = e => { if (drag && e.pointerId === drag.id) { drag.row.classList.remove('dragging'); drag = null; } };
+  listEl.addEventListener('pointerup', end); listEl.addEventListener('pointercancel', end);
+
+  ov.querySelector('.to-ok').addEventListener('click', async () => {
+    const ids = Array.from(listEl.querySelectorAll('.to-row')).map(r => r.dataset.id);
+    const ok = ov.querySelector('.to-ok'); ok.disabled = true; ok.textContent = 'Menyimpan...';
+    try {
+      await setDoc(doc(db, 'config', 'teamOrder'), { ids, updatedAt: tsNow() });
+      TEAM_ORDER = ids;
+      if (typeof allBiodataList !== 'undefined' && Array.isArray(allBiodataList)) {
+        const sorted = sortByTeamOrder(allBiodataList);
+        allBiodataList.length = 0; sorted.forEach(x => allBiodataList.push(x));
+      }
+      if (typeof window.renderBiodata === 'function') window.renderBiodata();
+      if (typeof renderAllScheduleViews === 'function') { try { renderAllScheduleViews(); } catch (e) {} }
+      close();
+      if (typeof showLinkToast === 'function') showLinkToast('Urutan tim disimpan');
+    } catch (e) {
+      ok.disabled = false; ok.textContent = 'Simpan';
+      if (typeof showLinkToast === 'function') showLinkToast('Gagal menyimpan: ' + (e.message || e));
+    }
+  });
+}
 
 
 // =========================================================
