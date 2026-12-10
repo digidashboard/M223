@@ -6,6 +6,84 @@
   <title>Digimap Staff Portal</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script>
+// ===== MULTI TOKO: satu kode, database Firebase terpisah per toko =====
+(function () {
+  var STORES = {
+    m223: {
+      code: 'M223', name: 'Jember Roxy', full: 'Jember Roxy Square', short: 'Roxy', city: 'Jember',
+      config: {
+        apiKey: "AIzaSyCc_fPd_l76hRawwLPMH6tAxf-8H2UeGF0",
+        authDomain: "digidashboard-6336a.firebaseapp.com",
+        projectId: "digidashboard-6336a",
+        storageBucket: "digidashboard-6336a.firebasestorage.app",
+        messagingSenderId: "994142705022",
+        appId: "1:994142705022:web:d3bb19ab0d3e253cce0f2f",
+        measurementId: "G-4VBGNFNRW7"
+      }
+    },
+    m246: {
+      code: 'M246', name: 'Malang Town Square', full: 'Malang Town Square', short: 'Matos', city: 'Malang',
+      config: {
+        apiKey: "AIzaSyDVJa6G97FTI-z3SNqti-e8iWHNJGsKMP0",
+        authDomain: "digimap-m246-101610.firebaseapp.com",
+        projectId: "digimap-m246-101610",
+        storageBucket: "digimap-m246-101610.firebasestorage.app",
+        messagingSenderId: "229446098118",
+        appId: "1:229446098118:web:8874594c87f0dde6800bc7"
+      }
+    }
+  };
+  var DEFAULT = 'm223';
+  var key = DEFAULT;
+  try {
+    var q = new URLSearchParams(location.search).get('toko');
+    var segs = location.pathname.toLowerCase().split('/').filter(Boolean);
+    if (q && STORES[q.toLowerCase()]) key = q.toLowerCase();
+    else for (var i = 0; i < segs.length; i++) if (STORES[segs[i]]) { key = segs[i]; break; }
+  } catch (e) {}
+  var S = STORES[key];
+  S.key = key;
+  window.STORES = STORES;
+  window.STORE = S;
+
+  // localStorage dipisah per toko (semua toko ada di domain yang sama)
+  if (key !== DEFAULT) {
+    var pre = key + ':';
+    var P = Storage.prototype, g = P.getItem, s = P.setItem, r = P.removeItem;
+    P.getItem = function (k) { return this === window.localStorage ? g.call(this, pre + k) : g.call(this, k); };
+    P.setItem = function (k, v) { return this === window.localStorage ? s.call(this, pre + k, v) : s.call(this, k, v); };
+    P.removeItem = function (k) { return this === window.localStorage ? r.call(this, pre + k) : r.call(this, k); };
+  }
+
+  // Ganti nama toko di teks halaman
+  function applyStoreText() {
+    if (key === DEFAULT) return;
+    var pairs = [
+      ['M223 Digimap Jember Roxy Square', S.code + ' Digimap ' + S.full],
+      ['Digimap Jember Roxy', 'Digimap ' + S.name],
+      ['Tim Digimap Roxy', 'Tim Digimap ' + S.short],
+      ['Jember Roxy', S.name]
+    ];
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    var n;
+    while ((n = w.nextNode())) {
+      var t = n.nodeValue, o = t;
+      if (!/Jember|Roxy|M223/.test(t)) continue;
+      pairs.forEach(function (p) { t = t.split(p[0]).join(p[1]); });
+      if (t !== o) n.nodeValue = t;
+    }
+    document.querySelectorAll('.app-credit b').forEach(function (b) { if (b.textContent === 'Jember') b.textContent = S.city; });
+    var st = document.createElement('style');
+    st.textContent = '@media (min-width:1024px){.nav::after{content:"\\00A9 2026 ' + S.city + '\\A Logic by Zakki" !important;}}';
+    document.head.appendChild(st);
+    document.title = 'Digimap ' + S.code + ' · Staff Portal';
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyStoreText);
+  else applyStoreText();
+})();
+
+  </script>
+  <script>
     // =========================================================
     // JEMBATAN API: semua panggilan ke URL Apps Script lama
     // dialihkan ke Firebase (lihat script module di bawah).
@@ -2057,6 +2135,7 @@ window.DigimapLogic = (function () {
     <div class="fb-login-card">
       <div class="fb-login-logo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
       <div class="fb-login-title">Digimap Staff Portal</div>
+      <div class="fb-login-sub"><script>document.write(window.STORE ? window.STORE.code + ' · ' + window.STORE.full : '')</script></div>
       <div class="fb-login-sub">Masuk dengan akun staf kamu</div>
       <div id="fbLoginForm" style="display:none;">
         <input type="text" id="fbLoginUser" placeholder="Username" autocomplete="username" autocapitalize="off">
@@ -5023,7 +5102,7 @@ window.DigimapLogic = (function () {
     function renderAllScheduleViews() {
       const staffList = getScheduleStaffList();
       const subEl = document.getElementById('scheduleHeroSub');
-      if (subEl) subEl.innerText = `Digimap Jember Roxy • ${staffList.length} Staf`;
+      if (subEl) subEl.innerText = `Digimap ${window.STORE ? window.STORE.name : 'Jember Roxy'} • ${staffList.length} Staf`;
       const weekLbl = document.getElementById('weekHeaderLabel');
       if (weekLbl) weekLbl.innerText = getWeekRangeText(currentScheduleWeekStart);
 
@@ -5763,7 +5842,7 @@ window.DigimapLogic = (function () {
         : (mtdTarget > 0 ? Math.round((mtdSales / mtdTarget) * 100) : 0);
 
       return [
-        `M223 Digimap Jember Roxy Square ${tglDot}`,
+        `${window.STORE ? window.STORE.code + ' Digimap ' + window.STORE.full : 'M223 Digimap Jember Roxy Square'} ${tglDot}`,
         ``,
         `Target : ${formatAngka(dailyTarget)}`,
         `Sales : ${formatAngka(d.sales)}`,
@@ -6671,15 +6750,7 @@ import { getAuth, initializeAuth, inMemoryPersistence, onAuthStateChanged, signI
 import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, where, writeBatch, documentId } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 // ---------- 1. ISI DENGAN CONFIG DARI FIREBASE CONSOLE ----------
-const FIREBASE_CONFIG = {
-  apiKey: "AIzaSyCc_fPd_l76hRawwLPMH6tAxf-8H2UeGF0",
-  authDomain: "digidashboard-6336a.firebaseapp.com",
-  projectId: "digidashboard-6336a",
-  storageBucket: "digidashboard-6336a.firebasestorage.app",
-  messagingSenderId: "994142705022",
-  appId: "1:994142705022:web:d3bb19ab0d3e253cce0f2f",
-  measurementId: "G-4VBGNFNRW7"
-};
+const FIREBASE_CONFIG = window.STORE.config;
 // Domain buatan untuk username (tidak perlu email asli)
 const USERNAME_DOMAIN = "digimap-m223.app";
 // ----------------------------------------------------------------
