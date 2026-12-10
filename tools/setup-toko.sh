@@ -78,7 +78,11 @@ cfg=call('GET', FB+app['name']+'/config')
 print('== Memasang Firestore rules ==')
 src=open('/tmp/firestore.rules').read()
 rs=call('POST', f'https://firebaserules.googleapis.com/v1/projects/{P}/rulesets', {'source':{'files':[{'name':'firestore.rules','content':src}]}})
-call('POST', f'https://firebaserules.googleapis.com/v1/projects/{P}/releases', {'name':f'projects/{P}/releases/cloud.firestore','rulesetName':rs['name']})
+rel={'name':f'projects/{P}/releases/cloud.firestore','rulesetName':rs['name']}
+r=call('POST', f'https://firebaserules.googleapis.com/v1/projects/{P}/releases', rel, quiet=True)
+if '__error' in r:
+    if 'ALREADY_EXISTS' not in r['__error']: raise SystemExit('GAGAL memasang rules: '+r['__error'])
+    call('PATCH', f'https://firebaserules.googleapis.com/v1/projects/{P}/releases/cloud.firestore', {'release':rel})
 print('== Mengaktifkan login Email/Password ==')
 IT=f'https://identitytoolkit.googleapis.com/admin/v2/projects/{P}/config'
 r=call('PATCH', IT+'?updateMask=signIn.email.enabled,signIn.email.passwordRequired,authorizedDomains',
