@@ -362,8 +362,22 @@ window.DigimapLogic = (function () {
     if (end > mEnd) end = mEnd;
     return { start: start, end: end };
   }
+  // Minggu fiskal (kalender Apple): tahun fiskal mulai hari Minggu setelah Sabtu terakhir
+  // bulan September; minggu dihitung Minggu–Sabtu. Contoh: 6–12 Des 2026 = W11.
+  function fiscalStart(year) {
+    var d = new Date(year, 8, 30);
+    while (d.getDay() !== 6) d.setDate(d.getDate() - 1);
+    d.setDate(d.getDate() + 1);
+    return d;
+  }
+  function fiscalWeek(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    var st = fiscalStart(d.getFullYear());
+    if (d < st) st = fiscalStart(d.getFullYear() - 1);
+    return Math.floor(Math.round((d - st) / 86400000) / 7) + 1;
+  }
   function emptyWeek(w) {
-    var o = { start: w.start, end: w.end, total: { qty: 0, sales: 0 }, cats: {} };
+    var o = { start: w.start, end: w.end, wk: fiscalWeek(w.start), total: { qty: 0, sales: 0 }, cats: {} };
     WEEK_CATS.forEach(function (c) { o.cats[c] = { qty: 0, sales: 0 }; });
     return o;
   }
@@ -618,7 +632,7 @@ window.DigimapLogic = (function () {
     mapCategory: mapCategory, parseIndonesianNumber: parseIndonesianNumber, buildSkuMap: buildSkuMap,
     parseSpw: parseSpw, parseSalesReturn: parseSalesReturn, resolveReturns: resolveReturns, parseFlatRawSheet: parseFlatRawSheet, parseStock: parseStock,
     computeDashboard: computeDashboard, computeDailySales: computeDailySales, computeClosingReport: computeClosingReport,
-    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computeWeekly: computeWeekly, computePayroll: computePayroll, monthSummary: monthSummary
+    computeProductBreakdown: computeProductBreakdown, computeLfl: computeLfl, computeWeekly: computeWeekly, fiscalWeek: fiscalWeek, computePayroll: computePayroll, monthSummary: monthSummary
   };
 })();
 
@@ -1821,6 +1835,7 @@ window.DigimapLogic = (function () {
     .wow-bar.active .wow-bar-fill { background:var(--primary); }
     .wow-bar.active .wow-bar-val, .wow-bar.active .wow-bar-lbl { color:var(--primary); }
     .wow-bar-lbl { font-size:11px; font-weight:600; color:var(--text-muted); }
+    .wow-wk { color:var(--primary); margin-right:4px; }
     .wow-hint { text-align:center; font-size:11px; color:var(--text-muted); margin-top:8px; }
     .wow-table { padding:14px 12px; }
     .wow-row { display:grid; grid-template-columns:minmax(0, 1.25fr) 34px minmax(0, 1.2fr) minmax(0, 1.25fr); gap:6px; align-items:center; padding:9px 2px; border-bottom:1px solid var(--border); font-size:12.5px; }
@@ -8004,7 +8019,7 @@ function renderWow() {
     <button type="button" class="wow-bar ${i === wowSel ? 'active' : ''}" onclick="selectWowWeek(${i})" title="${fullDate(x.start)} s/d ${fullDate(x.end)}">
       <span class="wow-bar-val">${x.total.sales ? (Math.round(x.total.sales / 1e6)).toLocaleString('id-ID') + ' jt' : '-'}</span>
       <span class="wow-bar-track"><span class="wow-bar-fill" style="height:${Math.max(3, Math.abs(x.total.sales) / maxSales * 100)}%"></span></span>
-      <span class="wow-bar-lbl">${Number(x.start.slice(8, 10))}–${Number(x.end.slice(8, 10))}</span>
+      <span class="wow-bar-lbl">W${x.wk}</span>
     </button>`).join('');
 
   const rows = wowData.cats.map(c => {
@@ -8026,10 +8041,10 @@ function renderWow() {
     </div>
 
     <div class="lfl-hero lfl-full">
-      <div class="lfl-hero-label">${fullDate(w.start)} s/d ${fullDate(w.end)}</div>
+      <div class="lfl-hero-label"><b class="wow-wk">W${w.wk}</b> ${fullDate(w.start)} s/d ${fullDate(w.end)}</div>
       <div class="lfl-hero-value">${'Rp ' + fmt(w.total.sales)}</div>
       <div class="lfl-hero-row"><span>${fmt(w.total.qty)} item · minggu lalu Rp ${fmt(pv.total.sales)}</span>${t.p || ''}</div>
-      <div class="lfl-hero-row" style="margin-top:6px;"><span>Selisih (${shortDate(pv.start)}–${shortDate(pv.end)})</span><b>${t.d}</b></div>
+      <div class="lfl-hero-row" style="margin-top:6px;"><span>Selisih vs W${pv.wk} (${shortDate(pv.start)}–${shortDate(pv.end)})</span><b>${t.d}</b></div>
     </div>
 
     <div class="lfl-section lfl-full wow-table">
