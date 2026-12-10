@@ -8881,6 +8881,7 @@ function initSlidePage() {
       opts.push(`<option value="${m}">W${L.fiscalWeek(m)} · ${rangeTxt(m, plusDays(m, 6))}${i === 0 ? ' (berjalan)' : ''}</option>`);
     }
     sel.innerHTML = opts.join('');
+    if (typeof enhanceMinimalSelect === 'function') enhanceMinimalSelect(sel, { titleCase: false });
     sel.value = lastFullMonday();
     sel.addEventListener('change', () => loadSlidePreview(sel.value));
     $('slTrafficSave').addEventListener('click', saveTraffic);
