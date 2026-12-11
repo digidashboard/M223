@@ -72,10 +72,6 @@
       pairs.forEach(function (p) { t = t.split(p[0]).join(p[1]); });
       if (t !== o) n.nodeValue = t;
     }
-    document.querySelectorAll('.app-credit b').forEach(function (b) { if (b.textContent === 'Jember') b.textContent = S.city; });
-    var st = document.createElement('style');
-    st.textContent = '@media (min-width:1024px){.nav::after{content:"\\00A9  2026 ' + S.city + '\\A Logic by Zakki" !important;}}';
-    document.head.appendChild(st);
     document.title = 'Digimap ' + S.code + ' · Staff Portal';
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyStoreText);
