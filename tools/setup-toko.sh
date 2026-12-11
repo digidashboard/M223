@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Setup database Firebase untuk toko baru Digimap Staff Portal.
 # Jalankan di Google Cloud Shell:
-#   bash <(curl -sL https://raw.githubusercontent.com/digidashboard/m223/main/tools/setup-toko.sh) M246 [project-id-lanjutan]
+#   bash <(curl -sL https://raw.githubusercontent.com/digidashboard/digidashboard.github.io/main/tools/setup-toko.sh) M246 [project-id-lanjutan]
 set -euo pipefail
 KODE="${1:-}"
 if [ -z "$KODE" ]; then read -rp "Kode toko (mis. M246): " KODE; fi
@@ -38,10 +38,19 @@ def call(method, url, body=None, auth=True, quiet=False):
     h={'Content-Type':'application/json'}
     if auth: h.update({'Authorization':'Bearer '+T,'X-Goog-User-Project':P})
     req=urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, headers=h, method=method)
-    try:
-        with urllib.request.urlopen(req) as r: return json.loads(r.read() or b'{}')
-    except urllib.error.HTTPError as e:
-        msg=e.read().decode()
+    for attempt in range(12):
+        try:
+            with urllib.request.urlopen(req) as r: return json.loads(r.read() or b'{}')
+        except urllib.error.HTTPError as e:
+            msg=e.read().decode()
+            if 'USER_PROJECT_DENIED' in msg or 'SERVICE_DISABLED' in msg:
+                print('  izin project belum aktif, menunggu 20 detik...'); time.sleep(20)
+                req=urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, headers=h, method=method)
+                continue
+            break
+    else:
+        msg='izin project belum aktif setelah 4 menit'
+    if True:
         if quiet: return {'__error': msg}
         raise SystemExit(f'GAGAL {method} {url}\n{msg}')
 def wait(op, base):
