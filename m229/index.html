@@ -2310,6 +2310,14 @@ window.DigimapLogic = (function () {
           <div class="mini-title">Selisih dari ideal</div>
           <div class="mini-value" id="valStoreIdealGap">0</div>
         </div>
+        <div class="mini-tile">
+          <div class="mini-title">ATV</div>
+          <div class="mini-value" id="valStoreAtv">0</div>
+        </div>
+        <div class="mini-tile">
+          <div class="mini-title">UPT</div>
+          <div class="mini-value" id="valStoreUpt">0</div>
+        </div>
       </div>
 
       <div class="section-title">LOB</div>
@@ -3597,6 +3605,12 @@ window.DigimapLogic = (function () {
       }
       timegonePct = Math.min(100, Math.max(0, timegonePct));
       window.__tgPct = timegonePct;
+      (function () {
+        const k = window.__storeKpi || {};
+        const a = document.getElementById('valStoreAtv'), u = document.getElementById('valStoreUpt');
+        if (a) a.innerText = k.trx ? formatAngka(Math.round(k.atv)) : '-';
+        if (u) u.innerText = k.trx ? (Math.round(k.upt * 100) / 100).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '-';
+      })();
       const tgDisplay = (Math.round(timegonePct * 10) / 10).toString().replace(/\.0$/, '') + '%';
 
       // Hitung Estimasi Sales
@@ -7094,6 +7108,10 @@ const handlers = {
     const [rows, tg] = await Promise.all([loadMonth(meta.activeYm), getTargets(meta.activeYm)]);
     const out = L.computeDashboard(rows, tg);
     lastStaffList = out.staffList;
+    try {
+      const k = L.computeWeekKpi(rows, meta.activeYm + '-01', meta.activeYm + '-31');
+      window.__storeKpi = { atv: k.atv || 0, upt: k.upt || 0, trx: k.trx || 0, items: k.items || 0 };
+    } catch (e) { window.__storeKpi = null; }
     // Timegone dihitung dari tanggal transaksi terakhir di SPW, bukan tanggal hari ini
     const lastDate = rows.length ? rows[rows.length - 1].date : (meta.lastDate || '');
     if (lastDate) out.storeData.date = lastDate;
