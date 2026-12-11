@@ -7,6 +7,7 @@ AKSI=$(echo "${1:-}" | tr 'A-Z' 'a-z'); KODE=$(echo "${2:-}" | tr 'A-Z' 'a-z'); 
 declare -A PROJ=(
   [m223]=digidashboard-6336a
   [m246]=digimap-m246-101610
+  [m229]=digimap-m229-110943
 )
 if [[ "$AKSI" != "bekukan" && "$AKSI" != "aktifkan" ]] || [ -z "${PROJ[$KODE]:-}" ]; then
   echo "Pakai: toko.sh bekukan|aktifkan <KODE> [pesan]"; echo "Kode toko: ${!PROJ[*]}"; exit 1
