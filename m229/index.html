@@ -2203,6 +2203,23 @@ window.DigimapLogic = (function () {
       background: var(--card-bg); border: 1px solid var(--border); border-radius: var(--radius-medium); box-shadow: none;
     }
     .rep-card { border-left: 3px solid var(--accent-orange); }
+    #storeView .tgh-hidden { display:none !important; }
+    .tgh-card { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); padding:16px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+    .tgh-top { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+    .tgh-lbl { font-size:12px; color:var(--text-muted); }
+    .tgh-big { font-size:30px; font-weight:700; letter-spacing:-0.8px; line-height:1.15; font-variant-numeric:tabular-nums; }
+    .tgh-right { text-align:right; }
+    .tgh-pct { font-size:30px; font-weight:700; letter-spacing:-0.8px; line-height:1.15; color:var(--primary); }
+    .tgh-bar { position:relative; height:9px; border-radius:5px; background:#E6EAF0; margin:14px 0 6px; }
+    .tgh-fill { height:100%; border-radius:5px; background:var(--primary); width:0; transition:width .4s; }
+    .tgh-mark { position:absolute; top:-4px; width:2.5px; height:17px; border-radius:2px; background:var(--text-main); transform:translateX(-50%); left:0; transition:left .4s; }
+    .tgh-hint { font-size:11px; color:var(--text-muted); margin-bottom:12px; }
+    .tgh-status { border-radius:12px; padding:10px 12px; }
+    .tgh-status.bad { background:#FDECEC; color:#B42318; }
+    .tgh-status.ok { background:#E7F6EC; color:#15803D; }
+    .tgh-s1 { font-size:13.5px; font-weight:700; }
+    .tgh-s2 { font-size:12px; margin-top:2px; line-height:1.4; }
+    .tgh-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 4px; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -9025,6 +9042,91 @@ function openTeamOrder() {
     }
   });
 }
+
+// =========================================================
+// HALAMAN TARGET: kartu status ringkas (angka singkat, garis ideal, kebutuhan per hari)
+// Kartu lama tetap ada di DOM (disembunyikan) sebagai sumber angka.
+// =========================================================
+(function setupTargetHero() {
+  const view = document.getElementById('storeView');
+  if (!view) return;
+  const ring = view.querySelector('.hero-ring-card');
+  const grid = view.querySelector('.mini-grid');
+  if (!ring || !grid || document.getElementById('tgHero')) return;
+  const hero = document.createElement('div');
+  hero.id = 'tgHero';
+  hero.innerHTML = `
+    <div class="tgh-card" role="button" tabindex="0" title="Ketuk untuk lihat angka lengkap">
+      <div class="tgh-top">
+        <div><div class="tgh-lbl">Sales bulan ini</div><div class="tgh-big" data-k="sales">-</div><div class="tgh-lbl">dari target <span data-k="target">-</span></div></div>
+        <div class="tgh-right"><div class="tgh-pct" data-k="pct">-</div><div class="tgh-lbl" data-k="day">-</div></div>
+      </div>
+      <div class="tgh-bar"><div class="tgh-fill"></div><div class="tgh-mark"></div></div>
+      <div class="tgh-hint">Garis hitam = posisi ideal hari ini</div>
+      <div class="tgh-status"><div class="tgh-s1"></div><div class="tgh-s2"></div></div>
+    </div>
+    <div class="tgh-grid">
+      <div class="mini-tile"><div class="mini-title">ATV · UPT</div><div class="mini-value" data-k="atvupt">-</div></div>
+      <div class="mini-tile"><div class="mini-title">Total poin</div><div class="mini-value" data-k="poin">-</div></div>
+    </div>`;
+  ring.parentNode.insertBefore(hero, ring);
+  ring.classList.add('tgh-hidden'); grid.classList.add('tgh-hidden');
+
+  const num = id => { const el = document.getElementById(id); if (!el) return 0; const t = String(el.textContent || '').replace(/[^\d,\-−]/g, '').replace('−', '-').replace(',', '.'); return Number(t) || 0; };
+  const txt = id => { const el = document.getElementById(id); return el ? String(el.textContent || '').trim() : ''; };
+  const short = n => {
+    const a = Math.abs(n), s = n < 0 ? '−' : '';
+    if (a >= 1e9) return s + (a / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M';
+    if (a >= 1e6) return s + (a / 1e6).toLocaleString('id-ID', { maximumFractionDigits: a >= 1e8 ? 0 : 1 }) + ' jt';
+    return s + Math.round(a).toLocaleString('id-ID');
+  };
+  const full = n => (n < 0 ? '−' : '') + Math.round(Math.abs(n)).toLocaleString('id-ID');
+  let showFull = false;
+  const setNum = (k, n) => { const el = hero.querySelector(`[data-k="${k}"]`); if (el) { el.dataset.n = n; el.textContent = showFull ? full(n) : short(n); } };
+
+  function update() {
+    const sales = num('valStoreSales'), target = num('valStoreTarget');
+    const ideal = num('valStoreIdeal'), est = num('valStoreEstSales'), poin = txt('valStorePoint');
+    const gapEl = document.getElementById('valStoreIdealGap');
+    const gapTxt = gapEl ? gapEl.textContent : '';
+    const gap = (gapTxt.trim().startsWith('−') || gapTxt.trim().startsWith('-') ? -1 : 1) * Math.abs(num('valStoreIdealGap'));
+    const tgPct = Number(window.__tgPct) || 0;
+    const m = txt('valStoreDaysInfo').match(/(\d+)\s*\/\s*(\d+)/);
+    const day = m ? +m[1] : 0, days = m ? +m[2] : 0, left = Math.max(0, days - day);
+    const pct = target > 0 ? sales / target * 100 : 0;
+    const estPct = target > 0 ? Math.round(est / target * 100) : 0;
+    setNum('sales', sales); setNum('target', target);
+    hero.querySelector('[data-k="pct"]').textContent = target > 0 ? Math.round(pct) + '%' : '-';
+    hero.querySelector('[data-k="day"]').textContent = m ? `hari ${day}/${days} · ${tgPct.toLocaleString('id-ID', { maximumFractionDigits: 1 })}%` : '';
+    hero.querySelector('.tgh-fill').style.width = Math.min(100, pct) + '%';
+    hero.querySelector('.tgh-mark').style.left = Math.min(100, tgPct) + '%';
+    const st = hero.querySelector('.tgh-status'), s1 = hero.querySelector('.tgh-s1'), s2 = hero.querySelector('.tgh-s2');
+    const sisa = Math.max(0, target - sales);
+    const perDay = left > 0 ? sisa / left : sisa;
+    const estLine = `estimasi akhir bulan ${showFull ? full(est) : short(est)} (${estPct}%)`;
+    if (target > 0 && sales >= target) {
+      st.className = 'tgh-status ok'; s1.textContent = 'Target bulan ini sudah tercapai'; s2.textContent = estLine;
+    } else if (gap < 0) {
+      st.className = 'tgh-status bad';
+      s1.textContent = `Tertinggal ${showFull ? full(-gap) : short(-gap)} dari ideal`;
+      s2.textContent = left > 0 ? `Butuh ${showFull ? full(perDay) : short(perDay)}/hari selama ${left} hari tersisa · ${estLine}` : estLine;
+    } else {
+      st.className = 'tgh-status ok';
+      s1.textContent = `Di atas ideal ${showFull ? full(gap) : short(gap)}`;
+      s2.textContent = left > 0 ? `Sisa ${showFull ? full(sisa) : short(sisa)} · ${showFull ? full(perDay) : short(perDay)}/hari selama ${left} hari · ${estLine}` : estLine;
+    }
+    hero.querySelector('[data-k="atvupt"]').textContent = `${txt('valStoreAtv') === '-' ? '-' : (showFull ? txt('valStoreAtv') : short(num('valStoreAtv')))} · ${txt('valStoreUpt') || '-'}`;
+    hero.querySelector('[data-k="poin"]').textContent = poin || '-';
+  }
+  let t = 0;
+  const schedule = () => { clearTimeout(t); t = setTimeout(update, 30); };
+  new MutationObserver(list => { if (list.some(r => !hero.contains(r.target))) schedule(); }).observe(view, { subtree: true, childList: true, characterData: true });
+  const card = hero.querySelector('.tgh-card');
+  const toggle = () => { showFull = !showFull; update(); };
+  card.addEventListener('click', toggle);
+  card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+  update();
+})();
 
 
 // =========================================================
