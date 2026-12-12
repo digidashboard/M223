@@ -2226,6 +2226,32 @@ window.DigimapLogic = (function () {
     .tg-panel > .lob-list { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); padding:14px; margin:0; }
     .tg-panel > :last-child { margin-bottom:0 !important; }
     .tg-panel > .mini-grid, .tg-panel > .hero-ring-card { margin-bottom:8px; }
+    .rk-podium { display:grid; grid-template-columns:1fr 1.15fr 1fr; align-items:end; gap:8px; padding:16px 12px 0; border-bottom:1px solid var(--border); }
+    .rk-col { all:unset; display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer; -webkit-tap-highlight-color:transparent; min-width:0; }
+    .rk-av { position:relative; width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; overflow:hidden; border:3px solid #fff; box-shadow:0 0 0 2px currentColor; margin-bottom:4px; }
+    .rk-av img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    .rk-p1 .rk-av { width:66px; height:66px; font-size:20px; }
+    .rk-nm { font-size:13px; font-weight:600; color:var(--text-main); max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .rk-val { font-size:13px; font-weight:700; color:var(--primary); font-variant-numeric:tabular-nums; }
+    .rk-p1 .rk-val { font-size:15px; }
+    .rk-step { width:100%; margin-top:6px; border-radius:12px 12px 0 0; display:flex; justify-content:center; padding-top:8px; font-weight:800; font-size:18px; }
+    .rk-p1 .rk-step { height:70px; } .rk-p2 .rk-step { height:50px; } .rk-p3 .rk-step { height:36px; }
+    .rk-p1 .rk-av, .rk-p1 .rk-step { background:#FFF1C2; color:#8A5A00; }
+    .rk-p2 .rk-av, .rk-p2 .rk-step { background:#E9EDF2; color:#4B5563; }
+    .rk-p3 .rk-av, .rk-p3 .rk-step { background:#FBE3D0; color:#9A4B14; }
+    .rank-list tr.rk-onpod { display:none; }
+    @media (min-width: 1024px) {
+      #storeView > #tgPanel { grid-column:1 / -1; grid-row:1; }
+      #storeView > .tg-panel:has(.lob-list) { grid-column:1; grid-row:2; }
+      #storeView > .tg-panel:has(.rank-list) { grid-column:2; grid-row:2; }
+      #storeView > .tg-panel:has(.dsc-card) { grid-column:1 / -1; grid-row:3; }
+      #staffView > .tg-panel:has(.app-head) { grid-column:1 / -1; grid-row:1; }
+      #staffView > .tg-panel:has(#qtyKPI) { grid-column:1; grid-row:2; }
+      #staffView > .tg-panel:has(.lob-list) { grid-column:2; grid-row:2; }
+      #staffView > .tg-panel:has(.dsc-card) { grid-column:1 / -1; grid-row:3; }
+      #staffView > .btn-back-bottom { grid-row:4; }
+      .tg-panel > .hero-ring-card, .tg-panel > .mini-grid { margin-bottom:8px; }
+    }
     #tgPanel { background:#E9ECF1; border-radius:22px; padding:16px 12px 12px; margin:0 -4px 18px; }
     #tgPanel .app-head { margin:0 4px 12px; padding:0; }
     #tgPanel .tgh-grid { margin:8px 0 0; }
@@ -7361,6 +7387,7 @@ async function saveBio(p, isNew) {
   // Foto HD disimpan terpisah supaya daftar biodata tetap ringan
   if (p.photoHd) await setDoc(doc(db, 'biodataPhoto', id), { hd: p.photoHd, updatedAt: tsNow() }).catch(e => console.warn('Foto HD gagal disimpan:', e));
   else if (!p.photo) await deleteDoc(doc(db, 'biodataPhoto', id)).catch(() => {});
+  if (window.__podiumRefresh) window.__podiumRefresh(true);
   return { success: true, id, message: 'Biodata berhasil disimpan!' };
 }
 
@@ -9158,6 +9185,78 @@ function openTeamOrder() {
       if (panel) panel.appendChild(el);
     });
   });
+})();
+
+// =========================================================
+// KLASEMEN: podium juara 1-3 dengan foto biodata
+// =========================================================
+(function setupRankPodium() {
+  const tbody = document.getElementById('rankTableBody');
+  const box = document.querySelector('#storeView .rank-list');
+  if (!tbody || !box) return;
+  const pod = document.createElement('div');
+  pod.id = 'rankPodium'; pod.className = 'rk-podium';
+  const table = document.getElementById('rankTable');
+  table.parentNode.insertBefore(pod, table);
+
+  let bios = null, biosLoading = null;
+  function loadBios(force) {
+    if (!ME || isDemo()) return Promise.resolve([]);
+    if (bios && !force) return Promise.resolve(bios);
+    if (biosLoading && !force) return biosLoading;
+    biosLoading = listCollection('biodata').then(l => (bios = l || [])).catch(() => (bios = null, [])).finally(() => { biosLoading = null; });
+    return biosLoading;
+  }
+  const title = s => String(s || '').toLowerCase().replace(/(^|[\s'-])\S/g, c => c.toUpperCase());
+  const shortName = s => title(s).trim().split(/\s+/).slice(0, 2).join(' ');
+  const firstName = s => title(s).trim().split(/\s+/)[0] || '';
+  const initials = s => title(s).trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('');
+  const num = t => Number(String(t || '').replace(/[^\d\-]/g, '')) || 0;
+  const short = n => { const a = Math.abs(n); if (a >= 1e9) return (n / 1e9).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' M'; if (a >= 1e6) return (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: a >= 1e8 ? 0 : 1 }) + ' jt'; return Math.round(n).toLocaleString('id-ID'); };
+
+  let busy = false;
+  const mo = new MutationObserver(() => { if (!busy) render(); });
+  mo.observe(tbody, { childList: true });
+
+  function render() {
+    busy = true;
+    const rows = [...tbody.querySelectorAll('tr')].filter(tr => tr.children.length >= 3);
+    const data = rows.map(tr => ({ tr, name: tr.children[1].dataset.full || tr.children[1].textContent.trim(), val: tr.children[2].dataset.full || tr.children[2].textContent.trim() }));
+    rows.forEach((tr, i) => {
+      const nc = tr.children[1], vc = tr.children[2];
+      if (!nc.dataset.full) { nc.dataset.full = nc.textContent.trim(); nc.textContent = shortName(nc.dataset.full); }
+      const sp = vc.querySelector('.rank-sales-wrap > span:first-child');
+      if (sp && !vc.dataset.full) { vc.dataset.full = sp.textContent.trim(); sp.textContent = short(num(vc.dataset.full)); }
+      tr.classList.toggle('rk-onpod', i < 3);
+    });
+    const top = data.slice(0, 3);
+    if (!top.length) { pod.innerHTML = ''; pod.style.display = 'none'; busy = false; return; }
+    pod.style.display = '';
+    const order = [1, 0, 2].filter(i => top[i]);
+    pod.innerHTML = order.map(i => {
+      const r = top[i], pos = i + 1;
+      return `<button type="button" class="rk-col rk-p${pos}" data-i="${i}">
+        <span class="rk-av" data-name="${esc(r.name)}"><span>${esc(initials(r.name))}</span></span>
+        <span class="rk-nm">${esc(firstName(r.name))}</span>
+        <span class="rk-val">${esc(short(num(r.val)))}</span>
+        <span class="rk-step">${pos}</span></button>`;
+    }).join('');
+    pod.querySelectorAll('.rk-col').forEach(b => b.addEventListener('click', () => { const r = top[+b.dataset.i]; if (r) r.tr.click(); }));
+    busy = false;
+    paintPhotos();
+  }
+  function paintPhotos() {
+    loadBios().then(list => {
+      pod.querySelectorAll('.rk-av').forEach(av => {
+        const b = findBioFor(list, '', av.dataset.name);
+        const old = av.querySelector('img');
+        if (b && b.photo) { if (!old || old.getAttribute('src') !== b.photo) { if (old) old.remove(); const img = document.createElement('img'); img.alt = ''; img.src = b.photo; av.appendChild(img); } }
+        else if (old) old.remove();
+      });
+    });
+  }
+  window.__podiumRefresh = force => { loadBios(!!force).then(paintPhotos); };
+  render();
 })();
 
 
