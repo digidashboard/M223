@@ -9245,10 +9245,35 @@ function openTeamOrder() {
     busy = false;
     paintPhotos();
   }
+  // Cocokkan nama di SPW dengan biodata: link akun (admin), nama persis, lalu kata yang mirip
+  let userLinks = null;
+  function loadUserLinks() {
+    if (userLinks || !ME || ME.role !== 'admin') return Promise.resolve(userLinks || {});
+    return listCollection('users').then(us => { userLinks = {}; (us || []).forEach(u => { if (u.bioId) userLinks[u.staffKey || L.staffKey(u.name)] = u.bioId; }); return userLinks; }).catch(() => ({}));
+  }
+  const lev = (a, b) => { const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j; for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; };
+  const toks = s => L.staffKey(s).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(w => w.length >= 3);
+  const same = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && lev(a, b) <= 1);
+  function matchBio(list, name) {
+    const linked = userLinks && userLinks[L.staffKey(name)];
+    if (linked) { const b = list.find(x => x.id === linked); if (b) return b; }
+    const exact = findBioFor(list, '', name);
+    if (exact) return exact;
+    const tn = toks(name);
+    let best = null, bestScore = 0, tie = false;
+    list.forEach(b => {
+      const tb = toks(b.name);
+      const sc = tn.filter(w => tb.some(v => same(w, v))).length;
+      if (sc > bestScore) { best = b; bestScore = sc; tie = false; } else if (sc && sc === bestScore) tie = true;
+    });
+    return bestScore && !tie ? best : null;
+  }
   function paintPhotos() {
-    loadBios().then(list => {
+    Promise.all([loadBios(), loadUserLinks()]).then(([list]) => {
       pod.querySelectorAll('.rk-av').forEach(av => {
-        const b = findBioFor(list, '', av.dataset.name);
+        const b = matchBio(list, av.dataset.name);
+        const nm = av.parentNode.querySelector('.rk-nm');
+        if (nm) nm.textContent = firstName(b && b.name ? b.name : av.dataset.name);
         const old = av.querySelector('img');
         if (b && b.photo) { if (!old || old.getAttribute('src') !== b.photo) { if (old) old.remove(); const img = document.createElement('img'); img.alt = ''; img.src = b.photo; av.appendChild(img); } }
         else if (old) old.remove();
