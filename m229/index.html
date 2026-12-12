@@ -2170,6 +2170,30 @@ window.DigimapLogic = (function () {
     #storeView .mini-top-row { margin-bottom:0; }
     #storeView .mini-top-row .mini-pill { padding:0 6px; line-height:16px; }
     #storeView .mini-top-row .mini-sub-note { line-height:16px; }
+    .dsc-card { background:var(--surface-2, #fff); border:1px solid var(--border); border-radius:16px; padding:14px 14px 12px; margin-bottom:12px; }
+    .dsc-presets { display:flex; gap:6px; align-items:center; margin-bottom:12px; }
+    .dsc-presets .daily-preset-btn { flex:1; border-radius:999px; padding:6px 4px; font-size:11.5px; }
+    .dsc-cal { flex:0 0 32px; height:30px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2, #fff); color:var(--text-muted); display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; }
+    .dsc-cal .ic { width:15px; height:15px; margin:0; }
+    .dsc-card.show-range .dsc-cal { background:var(--primary-soft); color:var(--primary); border-color:#C4DCFA; }
+    .dsc-range { display:none !important; margin-bottom:12px; }
+    .dsc-card.show-range .dsc-range { display:flex !important; }
+    .dsc-label { font-size:12px; color:var(--text-muted); }
+    .dsc-total { font-size:24px; font-weight:700; letter-spacing:-0.5px; font-variant-numeric:tabular-nums; margin-top:1px; }
+    .dsc-meta { font-size:11px; color:var(--text-muted); margin-top:2px; }
+    .dsc-bar { display:flex; height:7px; border-radius:4px; overflow:hidden; background:#E6EAF0; margin:10px 0 10px; }
+    .dsc-bar span { height:100%; transition:width .3s; }
+    .dsc-rows { display:flex; flex-direction:column; gap:6px; }
+    .dsc-row { display:flex; align-items:center; gap:8px; font-size:13px; }
+    .dsc-row .dsc-name { flex:1; color:var(--text-muted); }
+    .dsc-row b { font-weight:600; font-variant-numeric:tabular-nums; }
+    .dsc-dot { width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
+    .dsc-units { display:flex; justify-content:space-between; gap:4px; border-top:1px solid var(--border); margin-top:12px; padding-top:10px; }
+    .dsc-unit { flex:1; border:none; background:none; font:inherit; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:1px; padding:4px 0; border-radius:10px; }
+    .dsc-unit:active { background:var(--primary-soft); }
+    .dsc-unit b { font-size:16px; font-weight:700; color:var(--text-main); }
+    .dsc-unit span { font-size:11px; color:var(--primary); }
+    .dsc-anchor { display:none !important; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -2344,8 +2368,15 @@ window.DigimapLogic = (function () {
         <div class="section-title" style="margin:0;"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Sales Harian</div>
       </div>
 
-      <div class="daily-filter-box">
-        <div class="daily-range-row">
+      <div class="dsc-card">
+        <div class="dsc-presets">
+          <button type="button" id="presetStoreDaily-today" class="daily-preset-btn" onclick="setStoreDailyPreset('today')">Hari Ini</button>
+          <button type="button" id="presetStoreDaily-yesterday" class="daily-preset-btn" onclick="setStoreDailyPreset('yesterday')">Kemarin</button>
+          <button type="button" id="presetStoreDaily-last7" class="daily-preset-btn" onclick="setStoreDailyPreset('last7')">7 Hari</button>
+          <button type="button" id="presetStoreDaily-mtd" class="daily-preset-btn" onclick="setStoreDailyPreset('mtd')">Bulan Ini</button>
+          <button type="button" class="dsc-cal" aria-label="Pilih tanggal" onclick="this.closest('.dsc-card').classList.toggle('show-range')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>
+        </div>
+        <div class="daily-range-row dsc-range">
           <div class="daily-date-field">
             <span class="ddf-lbl">Dari</span>
             <input type="date" id="storeDailyStartDate" class="daily-date-input" onchange="onStoreDailyRangeChange('start')">
@@ -2356,55 +2387,26 @@ window.DigimapLogic = (function () {
             <input type="date" id="storeDailyEndDate" class="daily-date-input" onchange="onStoreDailyRangeChange('end')">
           </div>
         </div>
-        <div class="daily-preset-row">
-          <button type="button" id="presetStoreDaily-today" class="daily-preset-btn" onclick="setStoreDailyPreset('today')">Hari Ini</button>
-          <button type="button" id="presetStoreDaily-yesterday" class="daily-preset-btn" onclick="setStoreDailyPreset('yesterday')">Kemarin</button>
-          <button type="button" id="presetStoreDaily-last7" class="daily-preset-btn" onclick="setStoreDailyPreset('last7')">7 Hari</button>
-          <button type="button" id="presetStoreDaily-mtd" class="daily-preset-btn" onclick="setStoreDailyPreset('mtd')">Bulan Ini</button>
+        <div class="dsc-label" id="lblStoreDailyTotalTitle">Total Harian</div>
+        <div class="dsc-total" id="valStoreDailyTotal">0</div>
+        <div id="storeDailyMetaInfo" class="dsc-meta">Memuat data harian toko...</div>
+        <div class="dsc-bar" id="storeDailyBar"><span style="background:#378ADD;width:0%"></span><span style="background:#7F77DD;width:0%"></span><span style="background:#1D9E75;width:0%"></span><span style="background:#D85A30;width:0%"></span><span style="background:#BA7517;width:0%"></span></div>
+        <div class="dsc-rows">
+          <div class="dsc-row"><span class="dsc-dot" style="background:#378ADD"></span><span class="dsc-name">Device</span><b id="valStoreDailyDevice">0</b></div>
+          <div class="dsc-row"><span class="dsc-dot" style="background:#7F77DD"></span><span class="dsc-name">Accessories</span><b id="valStoreDailyAcc">0</b></div>
+          <div class="dsc-row"><span class="dsc-dot" style="background:#1D9E75"></span><span class="dsc-name">Qoala</span><b id="valStoreDailyQoala">0</b></div>
+          <div class="dsc-row"><span class="dsc-dot" style="background:#D85A30"></span><span class="dsc-name">Telkomsel</span><b id="valStoreDailyTelkomsel">0</b></div>
+          <div class="dsc-row"><span class="dsc-dot" style="background:#BA7517"></span><span class="dsc-name">Indosat</span><b id="valStoreDailyIndosat">0</b></div>
+        </div>
+        <div class="dsc-units">
+          <button type="button" class="dsc-unit" onclick="openProductBreakdownModal('store', 'iPhone')" title="Lihat detail penjualan iPhone"><b id="storeDailyQtyIphone">0</b><span>iPhone</span></button>
+          <button type="button" class="dsc-unit" onclick="openProductBreakdownModal('store', 'iPad')" title="Lihat detail penjualan iPad"><b id="storeDailyQtyIpad">0</b><span>iPad</span></button>
+          <button type="button" class="dsc-unit" onclick="openProductBreakdownModal('store', 'Mac')" title="Lihat detail penjualan Mac"><b id="storeDailyQtyMac">0</b><span>Mac</span></button>
+          <button type="button" class="dsc-unit" onclick="openProductBreakdownModal('store', 'Watch')" title="Lihat detail penjualan Watch"><b id="storeDailyQtyWatch">0</b><span>Watch</span></button>
+          <button type="button" class="dsc-unit" onclick="openProductBreakdownModal('store', 'AirPods')" title="Lihat detail penjualan AirPods"><b id="storeDailyQtyAirpods">0</b><span>AirPods</span></button>
         </div>
       </div>
-      <div id="storeDailyMetaInfo" class="daily-meta-info">Memuat data harian toko...</div>
-
-      <div class="kpi-grid" style="margin-bottom: 10px;">
-        <div class="kpi-card">
-          <div class="kpi-bg-icon"></div>
-          <div class="kpi-title" id="lblStoreDailyTotalTitle">Total Harian</div>
-          <div class="kpi-value c-purple" id="valStoreDailyTotal" style="font-size:17px;">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-bg-icon"></div>
-          <div class="kpi-title">Device</div>
-          <div class="kpi-value" id="valStoreDailyDevice" style="font-size:17px;">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-bg-icon"></div>
-          <div class="kpi-title">Accessories</div>
-          <div class="kpi-value" id="valStoreDailyAcc" style="font-size:17px;">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-bg-icon"></div>
-          <div class="kpi-title">Qoala</div>
-          <div class="kpi-value" id="valStoreDailyQoala" style="font-size:17px;">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-bg-icon"></div>
-          <div class="kpi-title">Telkomsel</div>
-          <div class="kpi-value" id="valStoreDailyTelkomsel" style="font-size:17px;">0</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-bg-icon"></div>
-          <div class="kpi-title">Indosat</div>
-          <div class="kpi-value" id="valStoreDailyIndosat" style="font-size:17px;">0</div>
-        </div>
-      </div>
-
-      <div class="qty-row-scroll">
-        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'iPhone')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'iPhone');}" title="Lihat detail penjualan iPhone"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="storeDailyQtyIphone">0</div><div class="qty-label">iPhone</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
-        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'iPad')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'iPad');}" title="Lihat detail penjualan iPad"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg></div><div class="qty-val" id="storeDailyQtyIpad">0</div><div class="qty-label">iPad</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
-        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'Mac')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'Mac');}" title="Lihat detail penjualan Mac"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></div><div class="qty-val" id="storeDailyQtyMac">0</div><div class="qty-label">Mac</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
-        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'Watch')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'Watch');}" title="Lihat detail penjualan Watch"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="M16.13 7.66l-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05m.01 8.68l.78 4.05a2 2 0 0 0 2 1.61h2.68a2 2 0 0 0 2-1.61l.81-4.05"/></svg></div><div class="qty-val" id="storeDailyQtyWatch">0</div><div class="qty-label">Watch</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
-        <div class="qty-card qty-card-clickable" role="button" tabindex="0" onclick="openProductBreakdownModal('store', 'AirPods')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openProductBreakdownModal('store', 'AirPods');}" title="Lihat detail penjualan AirPods"><div class="qty-emoji"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div><div class="qty-val" id="storeDailyQtyAirpods">0</div><div class="qty-label">AirPods</div><div class="qty-tap-hint">Detail &rsaquo;</div></div>
-      </div>
+      <div class="qty-row-scroll dsc-anchor"></div>
 
       <div class="section-title">Klasemen staf</div>
       <div class="table-container rank-list"><table id="rankTable"><thead><tr><th style="width:50px; text-align:center;">#</th><th>Nama</th><th style="text-align:right;">Sales</th></tr></thead><tbody id="rankTableBody"></tbody></table></div>
@@ -4315,6 +4317,13 @@ window.DigimapLogic = (function () {
         document.getElementById('valStoreDailyQoala').innerText = formatAngka(qoala);
         document.getElementById('valStoreDailyTelkomsel').innerText = formatAngka(telkomsel);
         document.getElementById('valStoreDailyIndosat').innerText = formatAngka(indosat);
+        (function () {
+          const bar = document.getElementById('storeDailyBar'); if (!bar) return;
+          const parts = [device, acc, qoala, telkomsel, indosat].map(v => Math.max(0, Number(v) || 0));
+          const sum = parts.reduce((x, y) => x + y, 0);
+          Array.from(bar.children).forEach((el, i) => { el.style.width = sum > 0 ? (parts[i] / sum * 100) + '%' : '0%'; });
+          bar.classList.toggle('empty', sum <= 0);
+        })();
 
         document.getElementById('storeDailyQtyIphone').innerText = iphone;
         document.getElementById('storeDailyQtyIpad').innerText = ipad;
