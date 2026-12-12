@@ -2167,6 +2167,9 @@ window.DigimapLogic = (function () {
     .my-split .my-col { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:center; }
     .my-split .mini-top-row { gap:6px; }
     .my-split .mini-value { white-space:nowrap; }
+    #storeView .mini-top-row { margin-bottom:0; }
+    #storeView .mini-top-row .mini-pill { padding:0 6px; line-height:16px; }
+    #storeView .mini-top-row .mini-sub-note { line-height:16px; }
     body.fb-staff #bonusStaffSelect, body.fb-staff #bonusStaffSelect + .m-select { display:none !important; }
     @media (min-width:1024px) { .fb-admin .card { max-width:560px; margin-left:auto; margin-right:auto; } }
   </style>
@@ -2292,7 +2295,6 @@ window.DigimapLogic = (function () {
             <span class="mini-pill mini-pill-blue" id="valStoreEstPct">0%</span>
           </div>
           <div class="mini-value"><span id="valStoreEstSales">0</span></div>
-          <div class="mini-sub-note"></div>
         </div>
         <div class="mini-tile">
           <div class="mini-top-row">
@@ -2300,7 +2302,6 @@ window.DigimapLogic = (function () {
             <span class="mini-sub-note" style="margin-top:0;" id="valStoreDaysInfo">Hari 0/30</span>
           </div>
           <div class="mini-value" id="valStoreTimegone">0%</div>
-          <div class="mini-tg-bar"><div class="mini-tg-fill" id="barStoreTimegone" style="width: 0%;"></div></div>
         </div>
         <div class="mini-tile ideal-tile">
           <div class="mini-title">Ideal hari ini</div>
