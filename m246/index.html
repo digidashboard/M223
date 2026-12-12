@@ -2220,6 +2220,12 @@ window.DigimapLogic = (function () {
     .tgh-s1 { font-size:13.5px; font-weight:700; }
     .tgh-s2 { font-size:12px; margin-top:2px; line-height:1.4; }
     .tgh-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 4px; }
+    .tg-panel { background:#E9ECF1; border-radius:22px; padding:14px 12px 12px; margin:0 -4px 16px; }
+    .tg-panel > .section-title, .tg-panel > .daily-header-row { margin:0 4px 10px !important; padding:0 !important; }
+    .tg-panel > .app-head { margin:0 4px 12px; padding:0; }
+    .tg-panel > .lob-list { background:var(--card-bg); border:1px solid var(--border); border-radius:var(--radius-large); padding:14px; margin:0; }
+    .tg-panel > :last-child { margin-bottom:0 !important; }
+    .tg-panel > .mini-grid, .tg-panel > .hero-ring-card { margin-bottom:8px; }
     #tgPanel { background:#E9ECF1; border-radius:22px; padding:16px 12px 12px; margin:0 -4px 18px; }
     #tgPanel .app-head { margin:0 4px 12px; padding:0; }
     #tgPanel .tgh-grid { margin:8px 0 0; }
@@ -9133,6 +9139,25 @@ function openTeamOrder() {
   card.addEventListener('click', toggle);
   card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
   update();
+})();
+
+(function setupTgPanels() {
+  const HEAD = el => el.classList.contains('app-head') || el.classList.contains('section-title') || el.classList.contains('daily-header-row');
+  ['storeView', 'staffView'].forEach(id => {
+    const view = document.getElementById(id);
+    if (!view) return;
+    let panel = null;
+    [...view.children].forEach(el => {
+      if (el.id === 'tgPanel' || el.classList.contains('tg-panel')) { panel = null; return; }
+      if (HEAD(el)) {
+        // a sub-title right after a panel's content starts a new panel
+        panel = document.createElement('div'); panel.className = 'tg-panel';
+        view.insertBefore(panel, el); panel.appendChild(el); return;
+      }
+      if (el.tagName === 'BUTTON' || el.classList.contains('rep-box')) { panel = null; return; }
+      if (panel) panel.appendChild(el);
+    });
+  });
 })();
 
 
